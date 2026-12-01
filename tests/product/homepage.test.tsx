@@ -1,12 +1,23 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import App from '../../src/App'
+import QuoteCheckerPage from '../../src/pages/QuoteCheckerPage'
 
-describe('Solar-Checker homepage', () => {
-  it('renders the brand and identifies the calculator as in development', () => {
+describe('product navigation', () => {
+  it('links both homepage actions and provides the three-step guide', () => {
     const html = renderToStaticMarkup(<App />)
-    expect(html).toContain('Solar-Checker')
-    expect(html).toContain('Solar Calculator</h2>')
-    expect(html).toContain('The calculator is in development')
+    expect(html).toContain('Know Your Real <span>Solar Savings.</span>')
+    expect(html).toMatch(/href="#calculator"[^>]*>[\s\S]*?Check My Solar Savings/)
+    expect(html).toMatch(/href="#quote-checker"[^>]*>[\s\S]*?Review My Solar Quote/)
+    expect(html).toContain('href="#how-it-works"')
+    expect(html).toContain('id="how-it-works"')
+    expect(html).toContain('Explore the results')
+  })
+
+  it('explains document review availability and links to manual entry', () => {
+    const html = renderToStaticMarkup(<QuoteCheckerPage />)
+    expect(html).toContain('In development')
+    expect(html).toContain('href="#calculator"')
+    expect(html).not.toContain('type="file"')
   })
 })

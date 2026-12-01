@@ -1,0 +1,145 @@
+.results-page {
+  padding-block: clamp(2.25rem, 5vw, 4.5rem);
+}
+
+.results-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.results-heading h1 {
+  margin: .35rem 0 0;
+  color: var(--forest);
+  font-size: clamp(2.25rem, 5vw, 3.75rem);
+  font-weight: 650;
+  line-height: 1.04;
+  letter-spacing: -.055em;
+}
+
+.results-notice {
+  margin: 1.75rem 0;
+  padding: .85rem 1.2rem;
+  border-left: .25rem solid #d3a93e;
+  background: #f9f3df;
+  color: #514626;
+  font-size: .95rem;
+}
+
+.results-notice p {
+  margin: .2rem 0 0;
+  line-height: 1.55;
+}
+
+.results-cards {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .85rem;
+}
+
+.results-card,
+.results-comparison {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: white;
+}
+
+.results-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: clamp(1.1rem, 2vw, 1.65rem);
+}
+
+.results-card-icon {
+  margin-bottom: 1.25rem;
+  color: var(--forest);
+}
+
+.results-card h2 {
+  margin: 0 0 .65rem;
+  color: var(--muted);
+  font-size: 1rem;
+  font-weight: 550;
+  line-height: 1.4;
+}
+
+.results-value,
+.results-bill-amounts dd {
+  color: var(--forest);
+  font-variant-numeric: tabular-nums;
+}
+
+.results-value {
+  margin: auto 0 .85rem;
+  font-size: clamp(1.85rem, 3vw, 2.55rem);
+  font-weight: 650;
+  line-height: 1.15;
+  letter-spacing: -.045em;
+}
+
+.results-disclosure {
+  margin: 0;
+  color: #655739;
+  font-size: .8125rem;
+  line-height: 1.45;
+}
+
+.results-comparison {
+  margin: 1.25rem 0 0;
+  padding: clamp(1.2rem, 3vw, 2.25rem);
+}
+
+.results-comparison h2 {
+  margin: 0 0 .35rem;
+  color: var(--forest);
+  font-size: clamp(1.3rem, 3vw, 1.75rem);
+  font-weight: 650;
+  line-height: 1.25;
+  letter-spacing: -.035em;
+}
+
+.results-comparison-body {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(10rem, 1fr);
+  align-items: center;
+  gap: clamp(1rem, 4vw, 3.5rem);
+  margin-top: 1.25rem;
+}
+
+.results-plot { min-width: 0; }
+
+.results-bill-amounts { margin: 0; }
+
+.results-bill-amounts div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .25rem .6rem;
+  padding: .8rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.results-bill-amounts dt { color: var(--muted); }
+
+.results-bill-amounts dd {
+  margin: 0;
+  font-weight: 650;
+}
+
+@media (max-width: 58rem) {
+  .results-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (max-width: 43rem) {
+  .results-comparison-body { grid-template-columns: 1fr; }
+}
+
+@media (max-width: 35rem) {
+  .results-cards { grid-template-columns: 1fr; }
+  .results-card-icon { margin-bottom: .7rem; }
+}
