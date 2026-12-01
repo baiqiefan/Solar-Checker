@@ -1,0 +1,56 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #133d37;
+  --color-muted: #465d57;
+  --color-line: #d5e0da;
+  --color-mist: #daeee5;
+  --color-sun: #ffcf66;
+  --font-sans: "Inter", "Segoe UI", sans-serif;
+}
+
+body {
+  margin: 0;
+  background: #f5f8f5;
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+
+a:focus-visible {
+  outline: 3px solid #11796b;
+  outline-offset: 4px;
+}
+
+/* Draw the decorative solar panel and sun without external assets. */
+.solar-art {
+  position: relative;
+  min-height: 8rem;
+  overflow: hidden;
+  background: #bedfd0;
+}
+
+.solar-art::before {
+  content: "";
+  position: absolute;
+  top: 12%;
+  right: 12%;
+  width: clamp(4rem, 9vw, 6.5rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--color-sun);
+}
+
+.solar-panel {
+  position: absolute;
+  right: 22%;
+  bottom: -2rem;
+  width: 74%;
+  height: 78%;
+  transform: skewY(-12deg) skewX(16deg);
+  border: 4px solid #365f57;
+  background-color: #246159;
+  background-image:
+    linear-gradient(to right, #a9d8c8 1.5px, transparent 1.5px),
+    linear-gradient(to bottom, #a9d8c8 1.5px, transparent 1.5px);
+  background-size: 20% 25%;
+}

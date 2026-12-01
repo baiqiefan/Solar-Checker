@@ -1,0 +1,51 @@
+node_modules
+
+# npm, build, and test output
+dist/
+coverage/
+.vite/
+*.tsbuildinfo
+*.log
+
+# Local tooling
+.vercel/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+*.local
+.local/
+*.swp
+
+# Environment files and credentials
+.env
+.env.*
+!.env.example
+.npmrc
+secrets/
+credentials/
+keys/
+credentials.json
+credentials-*.json
+*.credentials.json
+*service-account*.json
+api-key.*
+api-keys.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Keep original household bills, quotations, and scans in these directories.
+/private/
+/private-documents/
+/bills/
+/quotations/
+/uploads/
+# Exclude common document and spreadsheet exports anywhere in the project.
+*.pdf
+*.doc
+*.docx
+*.xls
+*.xlsx
+*.csv
