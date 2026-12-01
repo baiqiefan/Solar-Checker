@@ -1,0 +1,121 @@
+import { Check, ChevronLeft, ClipboardList } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { CalculatorReview } from '../components/CalculatorReview'
+import { HouseholdStep, QuotationStep, UsageStep } from '../components/CalculatorSteps'
+import { validateCalculatorStep } from '../lib/calculatorForm'
+import type { CalculatorFormValues, FormErrors } from '../lib/calculatorForm'
+import './calculator.css'
+
+const stages = [
+  { name: 'Household information', short: 'Household', detail: 'Start with a recent monthly electricity bill for the home you want to assess.' },
+  { name: 'Electricity usage', short: 'Usage', detail: 'Choose the description that comes closest to a typical day in your home.' },
+  { name: 'Solar quotation', short: 'Quotation', detail: 'Copy the system size and total price from your installer’s quotation.' },
+  { name: 'Review your answers', short: 'Review', detail: 'Check the details below. You can edit any section before opening the illustrative results.' },
+]
+
+interface CalculatorPageProps {
+  values: CalculatorFormValues
+  onChange: (values: CalculatorFormValues) => void
+  step: number
+  onStepChange: (step: number) => void
+  onCalculate: () => void
+}
+
+export default function CalculatorPage({ values, onChange, step, onStepChange, onCalculate }: CalculatorPageProps) {
+  const [editing, setEditing] = useState(false)
+  const [validatedStep, setValidatedStep] = useState<number | null>(null)
+  const heading = useRef<HTMLHeadingElement>(null)
+  const form = useRef<HTMLFormElement>(null)
+  const previousStep = useRef(step)
+  const errors = validatedStep === step ? validateCalculatorStep(step, values) : {}
+  const stage = stages[step - 1]
+
+  useEffect(() => {
+    if (previousStep.current !== step) {
+      heading.current?.focus()
+      previousStep.current = step
+    }
+  }, [step])
+
+  function goTo(next: number) {
+    setValidatedStep(null)
+    onStepChange(next)
+  }
+
+  function showErrors(invalidStep: number, invalidFields: FormErrors) {
+    onStepChange(invalidStep)
+    setValidatedStep(invalidStep)
+    const firstName = Object.keys(invalidFields)[0]
+    requestAnimationFrame(() => form.current?.querySelector<HTMLElement>(`[name="${firstName}"]`)?.focus())
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    // Check all sections again on submission, including data restored by a parent.
+    const toValidate = step === 4 ? [1, 2, 3] : [step]
+    for (const candidate of toValidate) {
+      const issues = validateCalculatorStep(candidate, values)
+      if (Object.keys(issues).length) {
+        showErrors(candidate, issues)
+        return
+      }
+    }
+
+    if (step === 4) {
+      onCalculate()
+    } else {
+      goTo(editing ? 4 : step + 1)
+      setEditing(false)
+    }
+  }
+
+  const fields = { values, onChange, errors }
+
+  return (
+    <main className="calculator-page wrap" id="main-content">
+      <div className="calc-intro">
+        <h1>Solar Calculator</h1>
+        <p>Review your electricity use and solar quotation in four steps.</p>
+      </div>
+      <div className="calc-layout">
+        <aside className="calc-progress" aria-label="Calculator progress">
+          <div className="calc-progress-title"><ClipboardList size={18} aria-hidden="true" /> Your progress</div>
+          <ol>
+            {stages.map((item, index) => (
+              <li key={item.short} data-state={index + 1 < step ? 'complete' : index + 1 === step ? 'current' : 'upcoming'}
+                aria-current={index + 1 === step ? 'step' : undefined}>
+                <span className="calc-counter" aria-hidden="true">{index + 1 < step ? <Check size={15} /> : index + 1}</span>
+                <span>{item.short}</span>
+              </li>
+            ))}
+          </ol>
+        </aside>
+
+        <form noValidate ref={form} onSubmit={handleSubmit} className="calc-card" aria-labelledby="calc-stage-heading">
+          <div className="calc-section-top">
+            <p className="eyebrow">Step {step} of 4</p>
+            <h2 id="calc-stage-heading" tabIndex={-1} ref={heading}>{stage.name}</h2>
+            <p>{stage.detail}</p>
+          </div>
+          {step === 1 && <HouseholdStep {...fields} />}
+          {step === 2 && <UsageStep {...fields} />}
+          {step === 3 && <QuotationStep {...fields} />}
+          {step === 4 && <CalculatorReview values={values} onEdit={(next) => { setEditing(true); goTo(next) }} />}
+          {Object.keys(errors).length > 0 && <p role="alert" className="calc-error calc-error-summary">Please check the highlighted fields.</p>}
+
+          <div className="calc-actions">
+            {step > 1 && (
+              <button type="button" className="calc-back" onClick={() => { setEditing(false); goTo(step - 1) }}>
+                <ChevronLeft size={17} aria-hidden="true" /> Back
+              </button>
+            )}
+            <button type="submit" className="button button-primary">
+              {step === 4 ? 'Calculate My Solar Savings' : editing ? 'Save and review' : 'Next'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </main>
+  )
+}
