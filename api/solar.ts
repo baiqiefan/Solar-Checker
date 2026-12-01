@@ -15,7 +15,7 @@ import {
   PVGIS_DEFAULTS,
   fetchPvgisSeries,
   type SolarSeries,
-} from '../src/engine/solar/pvgis'
+} from '../src/engine/solar/pvgis.js'
 
 // Rough bounding box around Malaysia (Peninsular + Sabah + Sarawak). Keeps the proxy from
 // being used as a general PVGIS mirror.
@@ -25,8 +25,8 @@ const memo = new Map<string, SolarSeries>()
 const MEMO_MAX = 50
 
 function num(params: URLSearchParams, key: string, fallback?: number): number | null {
-  const raw = params.get(key)
-  if (raw === null || raw === '') return fallback ?? null
+  const raw = params.get(key)?.trim()
+  if (raw === undefined || raw === '') return fallback ?? null
   const n = Number(raw)
   return Number.isFinite(n) ? n : null
 }

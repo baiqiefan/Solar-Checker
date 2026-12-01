@@ -150,15 +150,33 @@ export const atap = {
     verified: false,
     todo: 'Does a rebate exist for households in 2026? Name, who qualifies, can it combine with ATAP?',
   } as Constant<string>,
-  rebateAmount: {
-    label: 'Rebate amount',
+  rebateRate: {
+    label: 'Rebate rate',
     value: null,
-    unit: 'RM (or RM/kWp, state which)',
+    unit: 'RM per kWac (or per kWp — state which)',
     source: 'SEDA (seda.gov.my) / official programme page',
     effectiveFrom: null,
     verified: false,
-    todo: 'Amount and cap; paid to homeowner or deducted by installer.',
+    todo: 'Rate and its basis (per kWac of inverter vs per kWp of panels).',
   } as Constant<number>,
+  rebateCap: {
+    label: 'Rebate cap per household',
+    value: null,
+    unit: 'RM',
+    source: 'SEDA (seda.gov.my) / official programme page',
+    effectiveFrom: null,
+    verified: false,
+    todo: 'Maximum rebate; paid to the homeowner or deducted by the installer?',
+  } as Constant<number>,
+  maxAllowableExportCredit: {
+    label: 'Cap on credited exports (Maximum Allowable Quantity)',
+    value: null,
+    unit: 'description (e.g. kWh per month, or tied to imported kWh)',
+    source: 'Suruhanjaya Tenaga Solar ATAP guidelines, settlement section (st.gov.my); SEDA ATAP contract',
+    effectiveFrom: null,
+    verified: false,
+    todo: 'Reported to exist: a maximum quantity of exported kWh that earns credit each month. Confirm, and how it is computed (e.g. limited by that month’s import?). Exports above it earn nothing.',
+  } as Constant<string>,
 }
 
 export type AtapConstants = typeof atap

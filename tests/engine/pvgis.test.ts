@@ -59,6 +59,13 @@ describe('parsePvgisTime', () => {
   it('rejects other formats', () => {
     expect(() => parsePvgisTime('2023-01-01T00:30')).toThrow()
   })
+  it('rejects impossible dates and times instead of rolling them over', () => {
+    expect(() => parsePvgisTime('20230229:0030')).toThrow(/invalid/) // 2023 is not a leap year
+    expect(() => parsePvgisTime('20230101:2430')).toThrow(/invalid/)
+    expect(() => parsePvgisTime('20230101:0099')).toThrow(/invalid/)
+    expect(() => parsePvgisTime('20231301:0030')).toThrow(/invalid/)
+    expect(parsePvgisTime('20200229:1230')).toBe(Date.UTC(2020, 1, 29, 12))
+  })
 })
 
 describe('toMytYears', () => {
@@ -131,6 +138,17 @@ describe('pickRepresentativeYear', () => {
       { year: 2023, annualKwhPerKwp: 1328 },
     ]
     expect(pickRepresentativeYear(ys).year).toBe(2022) // median 1339
+  })
+
+  it('handles an even number of years (median between two) deterministically', () => {
+    // Real KL 2014–2023 totals: median = (1362 + 1367) / 2 = 1364.5, both 2.5 away.
+    const kl = [1373, 1428, 1385, 1325, 1362, 1445, 1332, 1367, 1339, 1328].map((v, i) => ({
+      year: 2014 + i,
+      annualKwhPerKwp: v,
+    }))
+    const pick = pickRepresentativeYear(kl)
+    expect([2018, 2021]).toContain(pick.year)
+    expect(pickRepresentativeYear([...kl].reverse()).year).toBe(pick.year)
   })
 })
 

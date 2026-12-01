@@ -11,7 +11,7 @@
  * - PVGIS-ERA5 covers 2005–2023 (startyear 2024 → HTTP 400).
  * - Responses have no CORS header → browsers must go through api/solar.ts.
  */
-import { DAYS_IN_MONTH, HOURS_PER_YEAR, MYT_OFFSET_HOURS } from '../calendar'
+import { DAYS_IN_MONTH, HOURS_PER_YEAR, MYT_OFFSET_HOURS } from '../calendar.js'
 
 export const PVGIS_BASE_URL = 'https://re.jrc.ec.europa.eu/api/v5_3/seriescalc'
 
@@ -99,12 +99,23 @@ export function buildPvgisUrl(req: PvgisRequest): string {
   return `${PVGIS_BASE_URL}?${p.toString()}`
 }
 
-/** "YYYYMMDD:HHMM" (UTC) → epoch ms of the START of that UTC hour. */
+/** "YYYYMMDD:HHMM" (UTC) → epoch ms of the START of that UTC hour. Rejects impossible dates. */
 export function parsePvgisTime(time: string): number {
   const m = /^(\d{4})(\d{2})(\d{2}):(\d{2})(\d{2})$/.exec(time)
   if (!m) throw new Error(`unexpected PVGIS time format: ${time}`)
-  const [, y, mo, d, h] = m
-  return Date.UTC(Number(y), Number(mo) - 1, Number(d), Number(h))
+  const [y, mo, d, h, mi] = m.slice(1).map(Number)
+  const t = Date.UTC(y, mo - 1, d, h)
+  const back = new Date(t)
+  if (
+    h > 23 ||
+    mi > 59 ||
+    back.getUTCFullYear() !== y ||
+    back.getUTCMonth() !== mo - 1 ||
+    back.getUTCDate() !== d
+  ) {
+    throw new Error(`invalid PVGIS timestamp: ${time}`)
+  }
+  return t
 }
 
 const HOUR_MS = 3_600_000

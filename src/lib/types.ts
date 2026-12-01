@@ -31,6 +31,12 @@ export interface QuoteClaims {
   monthlySavingsRm?: number
   /** Claimed payback period, years. */
   paybackYears?: number
+  /** Rebate amount the quote mentions, RM. */
+  rebateRm?: number
+  /** Whether the quoted price already has that rebate deducted. */
+  rebateDeductedFromPrice?: boolean
+  /** Value the installer says they used per exported kWh, RM/kWh (if the quote states it). */
+  exportValueAssumedRmPerKwh?: number
 }
 
 /** Finance knobs. Every field is optional; the engine fills defaults and reports them in `assumptions`. */
@@ -41,7 +47,11 @@ export interface FinanceOptions {
   inverterReplacementYear?: number
   /** Inverter replacement cost, RM. */
   inverterReplacementCostRm?: number
-  /** Electricity price escalation per year, % (scenarios 0 / 2 / 4). */
+  /**
+   * Electricity price escalation per year, % (scenarios 0 / 2 / 4). One SimResult uses ONE
+   * escalation rate (reported in `assumptions`); to compare scenarios the UI runs the engine
+   * once per rate — it is pure and runs client-side.
+   */
   tariffEscalationPctPerYear?: number
   /** Discount rate for NPV, % per year. */
   discountRatePct?: number
@@ -64,6 +74,8 @@ export interface SimInput {
   azimuthDeg: number
   /** System size, kWp (DC panel rating). */
   systemKwp: number
+  /** Inverter rating, kW AC, if the quote states it. ATAP limits/rebates may be per kWac. */
+  inverterKwac?: number
   phase: Phase
   /** Household consumption from the last 12 TNB bills, kWh per month, Jan..Dec (length 12). */
   monthlyKwh: number[]
