@@ -13,7 +13,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check:solar": "tsx scripts/check-solar.ts"
+    "check:solar": "tsx scripts/check-solar.ts",
+    "check:load": "tsx scripts/check-load.ts"
   },
   "dependencies": {
     "lucide-react": "^1.85.0",
