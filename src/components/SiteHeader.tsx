@@ -33,7 +33,7 @@ export default function SiteHeader({ route }: { route: string }) {
         <nav id="site-navigation" aria-label="Main navigation" className={open ? 'site-nav is-open' : 'site-nav'}>
           {links.map(({ hash, text }) => (
             <a key={hash} href={hash} onClick={() => setOpen(false)}
-              aria-current={route === hash || (route === '#results' && hash === '#calculator') ? 'location' : undefined}>
+              aria-current={route === hash || (route.startsWith('#quote-') && hash === '#quote-checker') || (route === '#results' && hash === '#calculator') ? 'location' : undefined}>
               {text}
             </a>
           ))}

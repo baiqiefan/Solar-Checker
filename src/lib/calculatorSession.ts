@@ -14,9 +14,17 @@ export function createCalculatorSession(): CalculatorSession {
 }
 
 export function readCalculatorSession(): CalculatorSession {
+  try {
+    return restoreCalculatorSession(JSON.parse(window.sessionStorage.getItem(storageKey) ?? 'null'))
+  } catch {
+    return createCalculatorSession()
+  }
+}
+
+export function restoreCalculatorSession(raw: unknown): CalculatorSession {
   const initial = createCalculatorSession()
   try {
-    const stored = JSON.parse(window.sessionStorage.getItem(storageKey) ?? 'null')
+    const stored = raw as { values?: Record<string, unknown>; step: number; submitted: boolean } | null
     if (!stored?.values) return initial
     const values = { ...emptyCalculatorForm }
     for (const key of Object.keys(values) as (keyof CalculatorFormValues)[]) {

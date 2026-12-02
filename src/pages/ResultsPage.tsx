@@ -1,29 +1,25 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef } from 'react'
 import { Info, PencilLine, Plus, TriangleAlert } from 'lucide-react'
 import BillComparisonChart from '../charts/BillComparisonChart'
 import EnergyBreakdown from '../charts/EnergyBreakdown'
 import PaybackProjection from '../charts/PaybackProjection'
 import { BeforeYouDecide, CalculationTransparency, HouseholdSummary, InstallerClaims } from '../components/AnalysisDetails'
 import FinancialMetrics from '../components/FinancialMetrics'
-import { requestAnalysis, type AnalysisState } from '../lib/analysisRequest'
+import type { AnalysisState } from '../lib/analysisRequest'
 import type { CalculatorFormValues } from '../lib/calculatorForm'
-import { loadAnalysis } from '../lib/mockSolarAdapter'
-import { DEMO_LABEL, type AnalysisProvider } from '../lib/solarAnalysis'
+import { DEMO_LABEL } from '../lib/solarAnalysis'
 import './results.css'
 
 interface ResultsPageProps {
   values: CalculatorFormValues
   onReview: () => void
   onStartNew: () => void
-  provider?: AnalysisProvider
-}
 
-interface AnalysisViewProps extends Omit<ResultsPageProps, 'provider'> {
   state: AnalysisState
   onRetry: () => void
 }
 
-export function AnalysisView({ values, state, onReview, onStartNew, onRetry }: AnalysisViewProps) {
+export function AnalysisView({ values, state, onReview, onStartNew, onRetry }: ResultsPageProps) {
   const confirmNew = useRef<HTMLDialogElement>(null)
   return (
     <main className="results-page wrap">
@@ -64,6 +60,7 @@ export function AnalysisView({ values, state, onReview, onStartNew, onRetry }: A
           <InstallerClaims analysis={state.analysis} values={values} onReview={onReview} />
           <CalculationTransparency analysis={state.analysis} values={values} />
           <BeforeYouDecide />
+          <p><a className="button button-secondary" href="#quote-checker">Review my quotation</a></p>
         </div>
       ) : (
         <section className="analysis-panel analysis-state" role={state.status === 'error' ? 'alert' : 'status'}>
@@ -87,16 +84,4 @@ export function AnalysisView({ values, state, onReview, onStartNew, onRetry }: A
   )
 }
 
-export default function ResultsPage({ values, provider = loadAnalysis, ...actions }: ResultsPageProps) {
-  const [state, setState] = useState<AnalysisState>({ status: 'loading' })
-  const [attempt, setAttempt] = useState(0)
-
-  useEffect(() => {
-    let current = true
-    setState({ status: 'loading' })
-    void requestAnalysis(provider, values).then(next => { if (current) setState(next) })
-    return () => { current = false }
-  }, [provider, values, attempt])
-
-  return <AnalysisView values={values} state={state} {...actions} onRetry={() => setAttempt(n => n + 1)} />
-}
+export default AnalysisView

@@ -16,8 +16,8 @@ describe('product navigation', () => {
 
   it('explains document review availability and links to manual entry', () => {
     const html = renderToStaticMarkup(<QuoteCheckerPage />)
-    expect(html).toContain('In development')
-    expect(html).toContain('href="#calculator"')
-    expect(html).not.toContain('type="file"')
+    expect(html).toContain('href="#quote-entry"')
+    expect(html).toContain('Phase 6')
+    expect(html).toMatch(/<input[^>]+disabled/)
   })
 })

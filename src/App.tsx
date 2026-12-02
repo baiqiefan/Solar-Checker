@@ -3,9 +3,14 @@ import SiteHeader from './components/SiteHeader'
 import CalculatorPage from './pages/CalculatorPage'
 import HomePage from './pages/HomePage'
 import QuoteCheckerPage from './pages/QuoteCheckerPage'
-import { createCalculatorSession, readCalculatorSession, saveCalculatorSession } from './lib/calculatorSession'
+import QuoteEntryPage from './pages/QuoteEntryPage'
+import { useCalculatorAnalysis } from './hooks/useCalculatorAnalysis'
+import { createCalculatorSession, readCalculatorSession, saveCalculatorSession, type CalculatorSession } from './lib/calculatorSession'
+import { calculatorForQuote, hasQuoteDraft, newQuoteSession, quoteEstimate, quoteMatch, readQuoteSession, reuseCalculator, saveQuoteSession } from './lib/quoteSession'
+import { quoteNumber, validateQuote } from './lib/quoteForm'
 
 const ResultsPage = lazy(() => import('./pages/ResultsPage'))
+const QuoteReportPage = lazy(() => import('./pages/QuoteReportPage'))
 
 function subscribeToRoute(onChange: () => void) {
   window.addEventListener('hashchange', onChange)
@@ -19,12 +24,26 @@ function currentRoute() {
 export default function App() {
   const route = useSyncExternalStore(subscribeToRoute, currentRoute, () => '#home')
   const [session, setSession] = useState(readCalculatorSession)
+  const [quote, setQuote] = useState(readQuoteSession)
+  const [showExample, setShowExample] = useState(false)
+  const clearDialog = useRef<HTMLDialogElement>(null)
   const previousRoute = useRef(route)
+  const inQuoteCalculator = route === '#quote-calculator' && !!quote.calculatorDraft
+  const calculator = inQuoteCalculator && quote.calculatorDraft ? quote.calculatorDraft : session
+  const match = quoteMatch(quote, session)
+  const needsAnalysis = route === '#results' || (route === '#quote-report' && quote.generated && match === 'matched')
+  const analysis = useCalculatorAnalysis(session.submitted && needsAnalysis ? session.values : null)
 
   useEffect(() => saveCalculatorSession(session), [session])
+  useEffect(() => saveQuoteSession(quote), [quote])
   useEffect(() => {
+    if (route !== '#quote-report') setShowExample(false)
     if (route === '#results' && !session.submitted) {
       window.location.replace('#calculator')
+      return
+    }
+    if ((route === '#quote-report' && !quote.generated) || (route === '#quote-calculator' && !quote.calculatorDraft)) {
+      window.location.replace('#quote-entry')
       return
     }
     const changed = previousRoute.current !== route
@@ -34,35 +53,71 @@ export default function App() {
       section?.focus({ preventScroll: true })
       section?.scrollIntoView()
     } else if (changed) {
-      const content = document.getElementById('page-content')
-      content?.focus({ preventScroll: true })
+      document.getElementById('page-content')?.focus({ preventScroll: true })
       window.scrollTo(0, 0)
     }
-  }, [route, session.submitted])
+  }, [route, session.submitted, quote.generated, inQuoteCalculator])
+
+  function openQuoteCalculator(editHousehold: boolean) {
+    setQuote(current => ({ ...current, calculatorDraft: calculatorForQuote(current, session, editHousehold) }))
+    window.location.hash = 'quote-calculator'
+  }
+
+  function updateCalculator(next: CalculatorSession) {
+    if (inQuoteCalculator) setQuote(current => ({ ...current, calculatorDraft: next }))
+    else setSession(next)
+  }
+
+  function finishCalculator() {
+    const submitted = { ...calculator, submitted: true }
+    setSession(submitted)
+    if (route === '#quote-calculator') {
+      setQuote(current => ({ ...reuseCalculator(current, submitted), generated: current.generated }))
+      window.location.hash = quote.generated ? 'quote-report' : 'quote-entry'
+    } else {
+      window.location.hash = 'results'
+    }
+  }
 
   let page
-  if (route === '#calculator' || (route === '#results' && !session.submitted)) {
-    page = <CalculatorPage values={session.values} step={session.step}
-      onChange={values => setSession(current => ({ ...current, values, submitted: false }))}
-      onStepChange={step => setSession(current => ({ ...current, step }))}
-      onCalculate={() => {
-        setSession(current => ({ ...current, submitted: true }))
-        window.location.hash = 'results'
-      }} />
+  if (route === '#calculator' || route === '#quote-calculator' || (route === '#results' && !session.submitted)) {
+    const fromQuote = inQuoteCalculator
+    page = <>
+      {fromQuote && <div className="wrap quotation-return"><a href={quote.generated ? '#quote-report' : '#quote-entry'}>Back to quotation</a></div>}
+      <CalculatorPage key={route} values={calculator.values} step={calculator.step} fromQuote={fromQuote}
+        onChange={values => updateCalculator({ ...calculator, values, submitted: false })}
+        onStepChange={step => updateCalculator({ ...calculator, step })}
+        onCalculate={finishCalculator} />
+    </>
   } else if (route === '#results') {
-    page = (
-      <Suspense fallback={<main className="wrap route-loading" role="status">Loading results…</main>}>
-        <ResultsPage values={session.values} onReview={() => {
-          setSession(current => ({ ...current, step: 4 }))
-          window.location.hash = 'calculator'
-        }} onStartNew={() => {
-          setSession(createCalculatorSession())
-          window.location.hash = 'calculator'
-        }} />
-      </Suspense>
-    )
+    page = <ResultsPage values={session.values} state={analysis.state} onRetry={analysis.retry} onReview={() => {
+      setSession(current => ({ ...current, step: 4 }))
+      window.location.hash = 'calculator'
+    }} onStartNew={() => {
+      setSession(createCalculatorSession())
+      window.location.hash = 'calculator'
+    }} />
+  } else if (route === '#quote-entry' || (route === '#quote-report' && !quote.generated)) {
+    page = <QuoteEntryPage quote={quote} calculator={session}
+      onChange={values => setQuote(current => ({ ...current, values, generated: false }))}
+      onReuse={() => setQuote(current => reuseCalculator(current, session))}
+      onEditHousehold={() => openQuoteCalculator(true)}
+      onSubmit={() => {
+        if (Object.keys(validateQuote(quote.values)).length) return
+        setQuote(current => ({ ...current, generated: true }))
+        window.location.hash = 'quote-report'
+      }}
+      onClear={() => clearDialog.current?.showModal()} />
+  } else if (route === '#quote-report') {
+    page = <QuoteReportPage values={quote.values} estimate={quoteEstimate(match, analysis.state, showExample)}
+      monthlyBillRm={quote.household ? quoteNumber(quote.household.monthlyBillMyr) : null}
+      demoAvailable={match === 'matched' && analysis.state.status === 'ready' && analysis.state.analysis.source === 'demo'}
+      onToggleDemo={() => setShowExample(current => !current)}
+      onEdit={() => { window.location.hash = 'quote-entry' }}
+      onCalculate={() => openQuoteCalculator(false)}
+      onClear={() => clearDialog.current?.showModal()} />
   } else if (route === '#quote-checker') {
-    page = <QuoteCheckerPage />
+    page = <QuoteCheckerPage hasDraft={hasQuoteDraft(quote)} hasReport={quote.generated} />
   } else {
     page = <HomePage />
   }
@@ -74,10 +129,25 @@ export default function App() {
         document.getElementById('page-content')?.focus()
       }}>Skip to content</a>
       <SiteHeader key={route} route={route} />
-      <div id="page-content" tabIndex={-1}>{page}</div>
+      <div id="page-content" tabIndex={-1}>
+        <Suspense fallback={<main className="wrap route-loading" role="status">Opening report…</main>}>{page}</Suspense>
+      </div>
       <footer className="site-footer"><div className="wrap">
         <span>Solar-Checker</span><span>Household solar planning for Malaysia</span>
       </div></footer>
+      <dialog ref={clearDialog} className="quote-clear-dialog" aria-labelledby="clear-quote-title">
+        <h2 id="clear-quote-title">Clear this quotation?</h2>
+        <p>This clears the manually entered quotation, its linked household details and this report from the tab.</p>
+        <div className="quotation-actions">
+          <button type="button" className="button button-secondary" onClick={() => clearDialog.current?.close()}>Keep quotation</button>
+          <button type="button" className="button button-primary" onClick={() => {
+            clearDialog.current?.close()
+            setQuote(newQuoteSession())
+            setShowExample(false)
+            window.location.hash = 'quote-checker'
+          }}>Clear and start again</button>
+        </div>
+      </dialog>
     </>
   )
 }
