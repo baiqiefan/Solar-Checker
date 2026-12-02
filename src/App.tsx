@@ -3,8 +3,7 @@ import SiteHeader from './components/SiteHeader'
 import CalculatorPage from './pages/CalculatorPage'
 import HomePage from './pages/HomePage'
 import QuoteCheckerPage from './pages/QuoteCheckerPage'
-import { readCalculatorSession, saveCalculatorSession } from './lib/calculatorSession'
-import { getDemoResults } from './lib/mockSolarAdapter'
+import { createCalculatorSession, readCalculatorSession, saveCalculatorSession } from './lib/calculatorSession'
 
 const ResultsPage = lazy(() => import('./pages/ResultsPage'))
 
@@ -53,8 +52,11 @@ export default function App() {
   } else if (route === '#results') {
     page = (
       <Suspense fallback={<main className="wrap route-loading" role="status">Loading results…</main>}>
-        <ResultsPage results={getDemoResults(session.values)} onReview={() => {
+        <ResultsPage values={session.values} onReview={() => {
           setSession(current => ({ ...current, step: 4 }))
+          window.location.hash = 'calculator'
+        }} onStartNew={() => {
+          setSession(createCalculatorSession())
           window.location.hash = 'calculator'
         }} />
       </Suspense>

@@ -1,0 +1,59 @@
+.analysis-chart { min-width: 0; margin: 0; }
+.analysis-chart figcaption h2 { margin: 0; color: var(--forest); font-size: clamp(1.2rem, 2vw, 1.5rem); font-weight: 650; letter-spacing: -.035em; line-height: 1.2; }
+.analysis-chart figcaption p { max-width: 43rem; margin: .45rem 0 0; color: var(--muted); line-height: 1.55; }
+.analysis-chart .analysis-disclosure { margin-top: 1rem; }
+.analysis-chart-empty { margin: 1rem 0; padding: .85rem 1rem; color: var(--muted); background: #f0f4ed; border-radius: .55rem; }
+.analysis-chart .recharts-default-tooltip { max-width: min(15rem, 80vw); border: 1px solid var(--line) !important; border-radius: .5rem; box-shadow: 0 3px 12px #163e3310; font: .85rem/1.5 var(--sans); }
+.analysis-chart .recharts-tooltip-item { color: var(--forest) !important; }
+.bill-plot { margin-top: 1rem; }
+.bill-values, .projection-values { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; margin: .9rem 0 0; }
+.bill-values > div, .projection-values > div { min-width: 0; }
+.bill-values dt, .projection-values dt { color: var(--muted); font-size: .89rem; line-height: 1.4; }
+.bill-values dd, .projection-values dd { color: var(--forest); font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; line-height: 1.35; }
+.bill-values dd { margin-top: .25rem; font-size: 1.12rem; }
+.projection-heading { display: flex; align-items: start; justify-content: space-between; gap: 1rem 2rem; }
+.projection-controls { flex: 0 0 auto; display: flex; flex-wrap: wrap; gap: .2rem; margin: 0; padding: .2rem; border-radius: .55rem; background: #eff3ed; }
+.projection-controls legend { margin-bottom: .3rem; color: var(--muted); font-size: .85rem; }
+.projection-controls button { min-width: 2.75rem; min-height: 2.45rem; padding: .35rem .55rem; border-radius: .4rem; color: var(--forest); font-weight: 600; font-size: .88rem; }
+.projection-controls button[aria-pressed="true"] { color: white; background: var(--forest); }
+.projection-controls button:not([aria-pressed="true"]):hover { background: #dce8dd; }
+.projection-series { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem 1.1rem; margin: 1.4rem 0 .55rem; color: var(--muted); font-size: .87rem; }
+.projection-series span { display: inline-flex; align-items: center; gap: .45rem; }
+.projection-series i { display: inline-block; width: 1.5rem; }
+.gross-line { border-top: 2px dashed #5c7c69; }
+.net-line { border-top: 3px solid #165842; }
+.projection-axis-unit { color: var(--muted); font-size: .8rem; }
+.projection-values { padding-top: .9rem; border-top: 1px solid var(--line); }
+.projection-values dd { margin-top: .25rem; font-size: 1.18rem; }
+.projection-payback { margin-top: .8rem; color: var(--muted); line-height: 1.5; font-size: .93rem; }
+.energy-total, .energy-flows > div { display: flex; justify-content: space-between; align-items: baseline; gap: .65rem; }
+.energy-total { margin-top: 1.2rem; }
+.energy-total span, .energy-flows dt { display: flex; align-items: flex-start; gap: .5rem; }
+.energy-total svg, .energy-flows svg { flex-shrink: 0; margin-top: .17rem; }
+.energy-total > strong, .energy-flows dd { font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+.energy-total > strong { font-size: 1.15rem; }
+.energy-split { display: flex; height: .55rem; overflow: hidden; margin: .5rem 0 .85rem; border-radius: 1rem; background: #e4ece3; }
+.energy-split span { flex-basis: 0; }
+.energy-split span:first-child { background: #24614c; }
+.energy-split span:last-child { background: #ba9341; }
+.energy-flows { margin: .35rem 0 0; }
+.energy-flows > div { padding: .65rem 0; border-bottom: 1px solid var(--line); }
+.energy-flows > div:last-child { border-bottom: 0; }
+.energy-flows dt { min-width: 0; font-size: .98rem; font-weight: 600; }
+.energy-flows small { display: block; font-size: .87rem; font-weight: 400; line-height: 1.45; color: var(--muted); }
+.energy-flows dd { flex-shrink: 0; max-width: 45%; font-size: .98rem; font-weight: 650; }
+.energy-flows > div:nth-child(2) svg { color: #866419; }
+
+@media (max-width: 48rem) {
+  .projection-heading { flex-wrap: wrap; }
+}
+@media (max-width: 34rem) {
+  .projection-values { grid-template-columns: 1fr; gap: .5rem; }
+  .projection-values > div { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+  .projection-values dd { margin: 0; text-align: right; font-size: 1.04rem; }
+  .bill-values { gap: .45rem; }
+  .bill-values dd { font-size: 1rem; }
+}
+
+.projection-limits { margin-top: .75rem; color: var(--muted); font-size: .9rem; line-height: 1.5; }
+.projection-limits p + p { margin-top: .25rem; }

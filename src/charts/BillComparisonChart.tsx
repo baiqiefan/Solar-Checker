@@ -1,43 +1,43 @@
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, XAxis, YAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { DEMO_LABEL, formatMoney, type SolarAnalysis } from '../lib/solarAnalysis'
+import './analysisCharts.css'
 
-interface BillComparisonProps {
-  beforeMyr: number
-  afterMyr: number
-  disclosure: string
-}
-
-export default function BillComparisonChart({ beforeMyr, afterMyr, disclosure }: BillComparisonProps) {
+export default function BillComparisonChart({ analysis }: { analysis: SolarAnalysis }) {
   const bills = [
-    { period: 'Before solar', amount: beforeMyr, fill: '#799289' },
-    { period: 'After solar', amount: afterMyr, fill: '#174d3d' },
+    { label: 'Before solar', amount: analysis.monthlyBillBeforeRm, fill: '#70867b' },
+    { label: 'After solar', amount: analysis.monthlyBillAfterRm, fill: '#24614c' },
+    { label: 'Savings', amount: analysis.monthlySavingsRm, fill: '#b68b2f' },
   ]
+  const available = bills.filter(row => Number.isFinite(row.amount))
 
   return (
-    <figure className="results-comparison">
+    <figure className="analysis-panel analysis-chart" aria-labelledby="bill-comparison-heading">
       <figcaption>
-        <h2>Monthly bill before and after solar</h2>
-        <p className="results-disclosure">{disclosure}</p>
+        <h2 id="bill-comparison-heading">Monthly electricity bill</h2>
+        <p>Compare the monthly bill before and after solar, in RM.</p>
       </figcaption>
-      <div className="results-comparison-body">
-        <div className="results-plot" aria-hidden="true">
-          <ResponsiveContainer width="100%" height={176} initialDimension={{ width: 400, height: 176 }}>
-            <BarChart data={bills} layout="vertical" accessibilityLayer={false} margin={{ top: 4, right: 12, bottom: 0, left: 0 }}>
-              <CartesianGrid horizontal={false} stroke="#dce4df" strokeDasharray="3 4" />
-              <XAxis type="number" tickLine={false} axisLine={false} tick={{ fill: '#52665c', fontSize: 12 }} tickCount={4} />
-              <YAxis dataKey="period" type="category" width={80} tickLine={false} axisLine={false} tick={{ fill: '#324e40', fontSize: 13 }} />
-              <Bar dataKey="amount" radius={[0, 4, 4, 0]} barSize={28} isAnimationActive={false} />
+      {available.length > 0 ? (
+        <div className="bill-plot">
+          <ResponsiveContainer width="100%" height={170} initialDimension={{ width: 320, height: 170 }}>
+            <BarChart data={available} layout="vertical" accessibilityLayer title="Monthly bill comparison in RM"
+              margin={{ top: 4, right: 12, bottom: 2, left: 0 }}>
+              <CartesianGrid horizontal={false} stroke="#dbe4dc" strokeDasharray="3 5" />
+              <XAxis type="number" tickLine={false} axisLine={false} tickCount={4}
+                domain={[(min: number) => Math.min(0, min), (max: number) => Math.max(0, max)]}
+                tick={{ fill: '#53665b', fontSize: 12 }} />
+              <YAxis dataKey="label" type="category" width={78} tickLine={false} axisLine={false} tick={{ fill: '#344f40', fontSize: 13 }} />
+              <ReferenceLine x={0} stroke="#b1c1b5" />
+              <Tooltip cursor={{ fill: '#edf2ed' }} isAnimationActive={false}
+                formatter={value => formatMoney(typeof value === 'number' ? value : null)} />
+              <Bar dataKey="amount" name="Monthly amount" radius={3} barSize={22} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         </div>
-        <dl className="results-bill-amounts">
-          {bills.map(bill => (
-            <div key={bill.period}>
-              <dt>{bill.period}</dt>
-              <dd>RM {bill.amount.toLocaleString('en-MY')}</dd>
-            </div>
-          ))}
-        </dl>
-      </div>
+      ) : <p className="analysis-chart-empty">Monthly bill estimates are unavailable for this analysis.</p>}
+      <dl className="bill-values">
+        {bills.map(row => <div key={row.label}><dt>{row.label}</dt><dd>{formatMoney(row.amount)}</dd></div>)}
+      </dl>
+      {analysis.source === 'demo' && <p className="analysis-disclosure">{DEMO_LABEL}</p>}
     </figure>
   )
 }
