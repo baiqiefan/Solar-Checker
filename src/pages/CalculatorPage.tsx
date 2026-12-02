@@ -19,10 +19,11 @@ interface CalculatorPageProps {
   onChange: (values: CalculatorFormValues) => void
   step: number
   onStepChange: (step: number) => void
+  fromQuote?: boolean
   onCalculate: () => void
 }
 
-export default function CalculatorPage({ values, onChange, step, onStepChange, onCalculate }: CalculatorPageProps) {
+export default function CalculatorPage({ values, onChange, step, onStepChange, onCalculate, fromQuote = false }: CalculatorPageProps) {
   const [editing, setEditing] = useState(false)
   const [validatedStep, setValidatedStep] = useState<number | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -96,7 +97,7 @@ export default function CalculatorPage({ values, onChange, step, onStepChange, o
           <div className="calc-section-top">
             <p className="eyebrow">Step {step} of 4</p>
             <h2 id="calc-stage-heading" tabIndex={-1} ref={heading}>{stage.name}</h2>
-            <p>{stage.detail}</p>
+            <p>{step === 4 && fromQuote ? 'Check your household and system details before returning to the quotation.' : stage.detail}</p>
           </div>
           {step === 1 && <HouseholdStep {...fields} />}
           {step === 2 && <UsageStep {...fields} />}
@@ -111,7 +112,7 @@ export default function CalculatorPage({ values, onChange, step, onStepChange, o
               </button>
             )}
             <button type="submit" className="button button-primary">
-              {step === 4 ? 'Calculate My Solar Savings' : editing ? 'Save and review' : 'Next'}
+              {step === 4 ? (fromQuote ? 'Use these details for my quote' : 'Calculate My Solar Savings') : editing ? 'Save and review' : 'Next'}
             </button>
           </div>
         </form>

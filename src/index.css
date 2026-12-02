@@ -83,11 +83,6 @@ button:not(:disabled), select { cursor: pointer; }
 .independent-note svg { flex-shrink: 0; margin-top: .13rem; color: #476d4f; }
 .independent-note strong { color: var(--forest); }
 
-.quote-page { padding-block: clamp(2rem, 7vw, 6rem); }
-.quote-panel { max-width: 42rem; margin-inline: auto; padding: clamp(1.35rem, 4vw, 3.2rem); border: 1px solid var(--line); border-radius: 1.2rem; background: #fffefa; }
-.quote-icon { display: grid; place-items: center; width: 3.6rem; height: 3.6rem; background: #f5edc9; border-radius: .9rem; margin-bottom: 1.5rem; }
-.quote-panel h1 { margin: .4rem 0 1rem; font-size: clamp(2.25rem, 5vw, 3.1rem); line-height: 1.1; font-weight: 640; letter-spacing: -.05em; }
-.quote-panel > p:not(.eyebrow) { margin-bottom: 1.5rem; color: var(--muted); line-height: 1.65; font-size: 1.08rem; }
 .site-footer { border-top: 1px solid var(--line); }
 .site-footer > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1rem; padding-block: 1.35rem; color: var(--muted); font-size: .85rem; }
 .site-footer span:first-child { font-weight: 680; color: var(--forest); }
