@@ -9,8 +9,12 @@ export interface CalculatorSession {
   submitted: boolean
 }
 
+export function createCalculatorSession(): CalculatorSession {
+  return { values: { ...emptyCalculatorForm }, step: 1, submitted: false }
+}
+
 export function readCalculatorSession(): CalculatorSession {
-  const initial = { values: { ...emptyCalculatorForm }, step: 1, submitted: false }
+  const initial = createCalculatorSession()
   try {
     const stored = JSON.parse(window.sessionStorage.getItem(storageKey) ?? 'null')
     if (!stored?.values) return initial

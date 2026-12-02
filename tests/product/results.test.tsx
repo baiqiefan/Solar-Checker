@@ -1,32 +1,64 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
+import { requestAnalysis, type AnalysisState } from '../../src/lib/analysisRequest'
 import { emptyCalculatorForm } from '../../src/lib/calculatorForm'
+import { createCalculatorSession } from '../../src/lib/calculatorSession'
 import { getDemoResults } from '../../src/lib/mockSolarAdapter'
-import ResultsPage from '../../src/pages/ResultsPage'
+import { DEMO_LABEL, type SolarAnalysis } from '../../src/lib/solarAnalysis'
+import { AnalysisView } from '../../src/pages/ResultsPage'
 
-describe('illustrative results dashboard', () => {
-  it('returns the same figures for different household and quotation inputs', () => {
-    const first = getDemoResults(emptyCalculatorForm)
-    const second = getDemoResults({
-      ...emptyCalculatorForm,
-      monthlyBillMyr: '980',
-      quotedSystemSizeKwp: '14',
-      quotedPriceMyr: '25000',
-    })
-    expect(second).toEqual(first)
+const values = { ...emptyCalculatorForm, location: 'Penang', monthlyBillMyr: '295' }
+const example = getDemoResults(values)
+
+function renderState(state: AnalysisState) {
+  return renderToStaticMarkup(<AnalysisView values={values} state={state} onReview={() => {}} onStartNew={() => {}} onRetry={() => {}} />)
+}
+
+describe('results dashboard', () => {
+  it('marks all four financial cards and three charts as examples and keeps the user bill separate', () => {
+    const html = renderState({ status: 'ready', analysis: example })
+    const cards = html.match(/<article\b[^>]*>[\s\S]*?<\/article>/g) ?? []
+    const figures = html.match(/<figure\b[^>]*>[\s\S]*?<\/figure>/g) ?? []
+    expect(cards).toHaveLength(4)
+    expect(figures).toHaveLength(3)
+    for (const part of [...cards, ...figures]) expect(part).toContain(DEMO_LABEL)
+    for (const value of ['RM 180', 'RM 2,160', 'RM 140', '8 years']) expect(cards.join('')).toContain(value)
+    expect(html).toContain('Penang')
+    expect(html).toContain('RM 295')
+    expect(html).toContain('RM 320')
+    expect(html).toContain('Review my inputs')
   })
 
-  it('labels every card and chart and exposes comparison values as text', () => {
-    const results = getDemoResults(emptyCalculatorForm)
-    const html = renderToStaticMarkup(<ResultsPage results={results} onReview={() => {}} />)
-    const cards = html.match(/<article\b[^>]*>[\s\S]*?<\/article>/g) ?? []
-    expect(cards).toHaveLength(4)
-    const label = 'Demo Data — Illustrative Results Only'
-    for (const card of cards) expect(card).toContain(label)
-    const figure = html.match(/<figure\b[^>]*>[\s\S]*?<\/figure>/)?.[0] ?? ''
-    expect(figure).toContain(label)
-    expect(figure).toContain('<dt>Before solar</dt><dd>RM 320</dd>')
-    expect(figure).toContain('<dt>After solar</dt><dd>RM 140</dd>')
-    expect(html).toContain('Review my inputs')
+  it('renders engine output, unavailable metrics, signed losses, zero and unrecovered costs distinctly', () => {
+    const engine: SolarAnalysis = {
+      ...example, source: 'engine', monthlySavingsRm: 0, annualSavingsRm: -10, monthlyBillAfterRm: null,
+      billReductionPct: 0, payback: { status: 'not-reached' }, projection: [], warnings: ['Unverified billing input'],
+    }
+    const html = renderState({ status: 'ready', analysis: engine })
+    for (const value of ['Engine-calculated estimates', 'RM 0', 'RM -10', 'Unavailable', 'No payback within the modeled period', 'Unverified billing input']) {
+      expect(html).toContain(value)
+    }
+    expect(html).not.toContain(DEMO_LABEL)
+  })
+
+  it('distinguishes loading, unavailable and failed requests from ready results', async () => {
+    const failed = await requestAnalysis(async () => { throw new Error('Private provider error') }, values)
+    const unavailable = await requestAnalysis(async () => null, values)
+    const engine = { ...example, source: 'engine' as const }
+    expect(await requestAnalysis(async () => engine, values)).toEqual({ status: 'ready', analysis: engine })
+    expect(failed).toEqual({ status: 'error' })
+    expect(unavailable).toEqual({ status: 'unavailable' })
+    for (const state of [failed, unavailable, { status: 'loading' } as const]) {
+      const html = renderState(state)
+      expect(html).not.toMatch(/Private provider error|Illustrative Results Only|metric-value/)
+    }
+    expect(renderState(failed)).toContain('Try again')
+    expect(renderState(unavailable)).toContain('Analysis unavailable')
+  })
+
+  it('starts a fresh, independent calculator session', () => {
+    const session = createCalculatorSession()
+    session.values.location = 'Selangor'
+    expect(createCalculatorSession()).toEqual({ values: emptyCalculatorForm, step: 1, submitted: false })
   })
 })
