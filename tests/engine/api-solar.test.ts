@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { GET } from '../../api/solar'
 
 // Only validation paths here — they return before any network call.
@@ -22,5 +22,21 @@ describe('GET /api/solar validation', () => {
     expect(r.status).toBe(400)
     expect(r.body.error).toMatch(msg)
     expect(r.cache).toBe('no-store')
+  })
+})
+
+describe('GET /api/solar from the GitHub Pages site', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const allowed = async (q: string) => {
+    const r = await GET(new Request(`http://localhost/api/solar?${q}`))
+    return [r.status, r.headers.get('access-control-allow-origin')]
+  }
+
+  it('allows the site on validation errors and upstream failures', async () => {
+    expect(await allowed('lon=101.7')).toEqual([400, 'https://baiqiefan.github.io'])
+    vi.stubGlobal('fetch', async () => {
+      throw new Error('down')
+    })
+    expect(await allowed('lat=3.1&lon=101.7')).toEqual([502, 'https://baiqiefan.github.io'])
   })
 })

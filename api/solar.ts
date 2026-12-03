@@ -9,6 +9,9 @@
  * (s-maxage); the in-memory Map only helps while one instance stays warm.
  * A cold request takes ~20 s (PVGIS returns 10 years of hourly data).
  *
+ * The website is on GitHub Pages, so every response (errors too) allows that one origin.
+ * The header is fixed, not copied from the request, so the CDN cache cannot mix origins up.
+ *
  * Local dev: `npm run dev` does NOT serve this; use `vercel dev`.
  */
 import {
@@ -21,6 +24,8 @@ import {
 // being used as a general PVGIS mirror.
 const BOUNDS = { latMin: 0.5, latMax: 7.6, lonMin: 99.5, lonMax: 119.5 }
 
+const CORS = { 'Access-Control-Allow-Origin': 'https://baiqiefan.github.io' }
+
 const memo = new Map<string, SolarSeries>()
 const MEMO_MAX = 50
 
@@ -32,7 +37,7 @@ function num(params: URLSearchParams, key: string, fallback?: number): number | 
 }
 
 function error(status: number, message: string): Response {
-  return Response.json({ error: message }, { status, headers: { 'Cache-Control': 'no-store' } })
+  return Response.json({ error: message }, { status, headers: { ...CORS, 'Cache-Control': 'no-store' } })
 }
 
 export async function GET(request: Request): Promise<Response> {
@@ -79,6 +84,6 @@ export async function GET(request: Request): Promise<Response> {
     years: series.years.map((y) => ({ ...y, annualKwhPerKwp: Math.round(y.annualKwhPerKwp * 10) / 10 })),
   }
   return Response.json(body, {
-    headers: { 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800' },
+    headers: { ...CORS, 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800' },
   })
 }
