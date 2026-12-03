@@ -2,7 +2,7 @@
  * One year of a house with solar: hourly match -> monthly bills with and without solar.
  * Finance (payback, NPV, size sweep) builds on this.
  */
-import type { Assumption, MonthRow, Scenario, SimInput } from '../lib/types'
+import type { Assumption, MonthRow, Scenario, SimInput } from '../lib/types.js'
 import { calculateAtapBill } from './atap/bill.js'
 import { atap } from './atap/constants.js'
 import { DAYS_IN_MONTH } from './calendar.js'
@@ -26,12 +26,14 @@ export interface YearResult {
   months: MonthRow[]
   /** null if any month's solar bill cannot be worked out yet. */
   year1SavingsRm: number | null
+  /** Savings on imports alone, before applying export credits. */
+  year1SavingsNoCreditRm: number
 }
 
 /** Peninsular Malaysia ends near 104.3 E; Sabah, Sarawak and Labuan start near 109.5 E. */
 const PENINSULAR_MAX_LON = 106
 
-const phaseLimitKwac = (phase: SimInput['phase']) =>
+export const phaseLimitKwac = (phase: SimInput['phase']) =>
   phase === 'single'
     ? req(atap.maxCapacitySinglePhase, 'atap.maxCapacitySinglePhase')
     : req(atap.maxCapacityThreePhase, 'atap.maxCapacityThreePhase')
@@ -54,13 +56,14 @@ function meterKwh(monthly: readonly number[]): number[] {
   })
 }
 
-/** Add money in whole sen. */
-const addRm = (xs: readonly number[]) => Math.round(xs.reduce((a, x) => a + x * 100, 0)) / 100
+const sen = (rm: number) => Math.round(rm * 100)
 
 export function simulateYear(
   input: YearInput,
   solar: Pick<SolarSeries, 'weatherYear' | 'hourlyKwhPerKwp'>,
   scenario: Scenario,
+  /** Panel output compared with new panels, 0..1. Applied before the inverter limit. */
+  outputFactor = 1,
 ): YearResult {
   const { systemKwp, monthlyKwh, occupancy, airconNightHours } = input
   if (!Number.isFinite(input.lon)) throw new Error('lon must be a number')
@@ -71,9 +74,13 @@ export function simulateYear(
   const kwac = inverterKwac(input)
   if (!Number.isFinite(kwac) || kwac < 0) throw new Error('inverterKwac must be a number >= 0')
 
+  if (!Number.isFinite(outputFactor) || outputFactor < 0 || outputFactor > 1) {
+    throw new Error('outputFactor must be between 0 and 1')
+  }
+
   // The inverter cannot deliver more than its rating in any hour.
-  const perKwp =
-    systemKwp > 0 ? solar.hourlyKwhPerKwp.map((v) => Math.min(v, kwac / systemKwp)) : solar.hourlyKwhPerKwp
+  const maxPerKwp = systemKwp > 0 ? kwac / systemKwp : 0
+  const perKwp = solar.hourlyKwhPerKwp.map((v) => Math.min(v * outputFactor, maxPerKwp))
   const load = buildHourlyLoad({ monthlyKwh, occupancy, airconNightHours, year: solar.weatherYear, scenario })
   const energy = matchHourly(load, perKwp, systemKwp)
 
@@ -81,25 +88,28 @@ export function simulateYear(
   const importRead = meterKwh(energy.map((e) => e.importedKwh))
   const exportRead = meterKwh(energy.map((e) => e.exportedKwh))
 
+  let noCreditSen = 0
   const months = energy.map((e, i): MonthRow => {
     const mm = String(e.month).padStart(2, '0')
     const period = { from: `${BILL_YEAR}-${mm}-01`, to: `${BILL_YEAR}-${mm}-${DAYS_IN_MONTH[e.month - 1]}` }
     // The 800 kWh limit ends in 2026, so use the normal one.
     const before = calculateBill({ kwh: loadRead[i], ...period, temporaryRules: false }).totalRm
-    const after = calculateAtapBill({
+    const { totalRm: after, gross } = calculateAtapBill({
       importKwh: importRead[i],
       exportKwh: exportRead[i],
       inverterKwac: kwac,
       ...period,
-    }).totalRm
-    return { ...e, billBeforeRm: before, billAfterRm: after, savingsRm: after === null ? null : addRm([before, -after]) }
+    })
+    noCreditSen += sen(before) - sen(gross.totalRm)
+    return { ...e, billBeforeRm: before, billAfterRm: after, savingsRm: after === null ? null : (sen(before) - sen(after)) / 100 }
   })
   const savings = months.map((m) => m.savingsRm)
   return {
     scenario,
     selfConsumptionRatio: selfConsumptionRatio(energy),
     months,
-    year1SavingsRm: savings.every((s) => s !== null) ? addRm(savings) : null,
+    year1SavingsRm: savings.every((s) => s !== null) ? savings.reduce((sum, s) => sum + sen(s), 0) / 100 : null,
+    year1SavingsNoCreditRm: noCreditSen / 100,
   }
 }
 
