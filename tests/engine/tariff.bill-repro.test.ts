@@ -22,17 +22,29 @@ describe('real bills', () => {
   })
 })
 
-// A real TNB bill: 8% service tax and the temporary 800 kWh limit. The home has older NEM solar,
-// so this checks the charges on imported kWh, before its NEM credit.
-it('matches a real TNB bill to the sen: 998 kWh, October 2026', () => {
-  const bill = calculateBill({ kwh: 998, from: '2026-10-01', to: '2026-10-31' })
-  expect(bill).toEqual({
-    energyRm: 269.76, capacityRm: 45.41, networkRm: 128.24, retailRm: 10, eeiRm: -4.99, afaRm: 36.03,
-    taxableRm: 104.13, sstRm: 8.33, kwtbbRm: 7.01, totalRm: 499.79, payableRm: 499.8,
+/**
+ * Real TNB bills, numbers only: 8% service tax, and both the normal 600 kWh and the temporary
+ * 800 kWh limits. The home has older NEM solar, so these check the charges on imported kWh.
+ * `printed` is the bill's current charge after NEM credit, `paid` is that rounded to 5 sen.
+ */
+const TNB = [
+  { kwh: 1231, from: '2026-08-01', to: '2026-08-31', energyRm: 332.74, capacityRm: 56.01, networkRm: 158.18,
+    retailRm: 10, eeiRm: 0, afaRm: 46.78, taxableRm: 314.33, sstRm: 25.15, kwtbbRm: 8.75, printed: 90.68, paid: 90.7 },
+  { kwh: 1138, from: '2026-09-01', to: '2026-09-30', energyRm: 307.6, capacityRm: 51.78, networkRm: 146.23,
+    retailRm: 10, eeiRm: 0, afaRm: 41.76, taxableRm: 172.57, sstRm: 13.81, kwtbbRm: 8.09, printed: 73.66, paid: 73.65 },
+  { kwh: 998, from: '2026-10-01', to: '2026-10-31', energyRm: 269.76, capacityRm: 45.41, networkRm: 128.24,
+    retailRm: 10, eeiRm: -4.99, afaRm: 36.03, taxableRm: 104.13, sstRm: 8.33, kwtbbRm: 7.01, printed: 61.37, paid: 61.35 },
+]
+
+describe('real TNB bills', () => {
+  it.each(TNB)('matches every line to the sen: $kwh kWh', ({ kwh, from, to, printed, paid, ...lines }) => {
+    const bill = calculateBill({ kwh, from, to })
+    expect(bill).toMatchObject(lines)
+    // NEM credits energy, capacity and network on every imported kWh and takes the rebate back.
+    const net = bill.totalRm - bill.energyRm - bill.capacityRm - bill.networkRm - bill.eeiRm
+    expect(net).toBeCloseTo(printed, 8)
+    expect(payable(net)).toBe(paid)
   })
-  // NEM credits energy, capacity and network on 998 kWh and takes the rebate back: RM61.37 printed.
-  expect(bill.totalRm - 269.76 - 45.41 - 128.24 + 4.99).toBeCloseTo(61.37, 8)
-  expect(payable(61.37)).toBe(61.35) // printed amount to pay, with a -RM0.02 rounding line
 })
 
 describe('rules', () => {
