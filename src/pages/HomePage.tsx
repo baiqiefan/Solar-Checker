@@ -20,7 +20,7 @@ export default function HomePage() {
           </div>
         </div>
         <div className="hero-photo">
-          <img src="/solar-rooftop.webp" width="1440" height="960" fetchPriority="high"
+          <img src={import.meta.env.BASE_URL + 'solar-rooftop.webp'} width="1440" height="960" fetchPriority="high"
             alt="Solar panels on a terracotta roof surrounded by tropical trees." />
         </div>
       </section>
