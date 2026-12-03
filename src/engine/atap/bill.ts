@@ -5,7 +5,7 @@
  * Export above the limit, and any leftover credit, is lost.
  */
 import { req } from '../constant.js'
-import { billingDays, calculateBill, eeiRateSen, lineSen, type Bill } from '../tariff/bill.js'
+import { billingDays, calculateBill, eeiRateSen, lineSen, payable, type Bill } from '../tariff/bill.js'
 import { tariff } from '../tariff/constants.js'
 import { atap } from './constants.js'
 
@@ -33,6 +33,8 @@ export interface AtapBill {
   /** EEI taken back on credited kWh (a charge, so positive). */
   eeiTakenBackRm: number | null
   totalRm: number | null
+  /** The total rounded to 5 sen. */
+  payableRm: number | null
 }
 
 export function calculateAtapBill(input: AtapBillInput): AtapBill {
@@ -50,11 +52,17 @@ export function calculateAtapBill(input: AtapBillInput): AtapBill {
 
   const above = importKwh > req(tariff.energyChargeThreshold, 'tariff.energyChargeThreshold')
   const rate = above ? atap.exportCreditRateAbove1500.value : req(atap.exportCreditRate, 'atap.exportCreditRate')
-  if (creditedKwh === 0) return { ...base, creditRm: 0, eeiTakenBackRm: 0, totalRm: gross.totalRm }
-  if (rate === null) return { ...base, creditRm: null, eeiTakenBackRm: null, totalRm: null }
+  if (creditedKwh === 0) return { ...base, creditRm: 0, eeiTakenBackRm: 0, totalRm: gross.totalRm, payableRm: gross.payableRm }
+  if (rate === null) return { ...base, creditRm: null, eeiTakenBackRm: null, totalRm: null, payableRm: null }
 
   const credit = lineSen(creditedKwh, rate)
   const takenBack = lineSen(creditedKwh, eeiRateSen(importKwh))
   const total = Math.max(0, Math.round(gross.totalRm * 100) - credit + takenBack)
-  return { ...base, creditRm: credit / 100, eeiTakenBackRm: takenBack / 100, totalRm: total / 100 }
+  return {
+    ...base,
+    creditRm: credit / 100,
+    eeiTakenBackRm: takenBack / 100,
+    totalRm: total / 100,
+    payableRm: payable(total / 100),
+  }
 }

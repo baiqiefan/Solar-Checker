@@ -8,7 +8,7 @@ describe('Solar ATAP bill', () => {
     const b = calculateAtapBill({ importKwh: 430, exportKwh: 317, ...jan })
     expect(b.gross).toMatchObject({ energyRm: 116.23, capacityRm: 19.57, networkRm: 55.26, eeiRm: -62.35, kwtbbRm: 2.06 })
     expect(b).toMatchObject({
-      maxCreditKwh: 2325, creditedKwh: 317, forfeitedKwh: 0, creditRm: 85.69, eeiTakenBackRm: 45.97, totalRm: 91.05,
+      maxCreditKwh: 2325, creditedKwh: 317, forfeitedKwh: 0, creditRm: 85.69, eeiTakenBackRm: 45.97, totalRm: 91.05, payableRm: 91.05,
     })
   })
 
@@ -36,7 +36,7 @@ describe('Solar ATAP bill', () => {
 
   it('gives null above 1,500 kWh, where the credit rate is not confirmed', () => {
     const b = calculateAtapBill({ importKwh: 1600, exportKwh: 100, ...jan })
-    expect(b).toMatchObject({ creditRm: null, eeiTakenBackRm: null, totalRm: null })
+    expect(b).toMatchObject({ creditRm: null, eeiTakenBackRm: null, totalRm: null, payableRm: null })
     expect(calculateAtapBill({ importKwh: 1600, exportKwh: 0, ...jan }).totalRm).toBeGreaterThan(0)
   })
 

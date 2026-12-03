@@ -32,7 +32,10 @@ export interface Bill {
   taxableRm: number
   sstRm: number
   kwtbbRm: number
+  /** Exact charges. Savings use this: rounding evens out over time. */
   totalRm: number
+  /** What the customer pays: the total rounded to 5 sen. */
+  payableRm: number
 }
 
 const DAY_MS = 86_400_000
@@ -65,6 +68,12 @@ const round = (x: number) => Math.sign(x) * Math.floor(Math.abs(x) + 0.5 + 1e-7)
 export const lineSen = (kwh: number, senPerKwh: number) => round((kwh * Math.round(senPerKwh * 100)) / 100)
 
 const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0)
+
+/** RM -> RM rounded to the nearest 5 sen. */
+export function payable(totalRm: number): number {
+  const step = req(tariff.billRounding, 'tariff.billRounding')
+  return (round(Math.round(totalRm * 100) / step) * step) / 100
+}
 
 export function energyRateSen(kwh: number): number {
   return kwh > req(tariff.energyChargeThreshold, 'tariff.energyChargeThreshold')
@@ -182,6 +191,7 @@ export function calculateBill(input: BillInput): Bill {
       : 0
 
   const rm = (sen: number) => (sen === 0 ? 0 : sen / 100)
+  const totalRm = rm(levyBase + afaTotal + retail + sst + kwtbb)
   return {
     energyRm: rm(energy.total),
     capacityRm: rm(capacity.total),
@@ -192,6 +202,7 @@ export function calculateBill(input: BillInput): Bill {
     taxableRm: rm(taxable),
     sstRm: rm(sst),
     kwtbbRm: rm(kwtbb),
-    totalRm: rm(levyBase + afaTotal + retail + sst + kwtbb),
+    totalRm,
+    payableRm: payable(totalRm),
   }
 }

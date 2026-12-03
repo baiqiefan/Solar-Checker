@@ -193,14 +193,14 @@ export const tariff = {
     todo: 'Whether a minimum charge exists for domestic accounts.',
   } as Constant<number>,
   billRounding: {
-    label: 'Bill rounding rule',
-    value: null,
-    unit: "e.g. 'nearest-0.05'",
-    source: 'Our user’s bills',
-    effectiveFrom: null,
-    verified: false,
-    todo: 'Our bills and the TNB calculator round each line to 1 sen. No written rule found for the total (e.g. nearest 5 sen).',
-  } as Constant<string>,
+    label: 'Amount to pay is rounded to the nearest',
+    value: 5,
+    unit: 'sen',
+    source: 'Rounding line ("Pelarasan Penggenapan") on a real TNB bill for October 2026',
+    // First seen on this bill; TNB may have used it earlier.
+    effectiveFrom: '2026-10-01',
+    verified: true,
+  } as Constant<number>,
 }
 
 export type TariffConstants = typeof tariff
