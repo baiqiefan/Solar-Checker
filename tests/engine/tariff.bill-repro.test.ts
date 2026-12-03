@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { calculateBill, lineSen } from '../../src/engine/tariff/bill'
+import { calculateBill, lineSen, payable } from '../../src/engine/tariff/bill'
 
 /**
  * Real bills, numbers only. They come from a building's sub-meter that resells power at the
@@ -17,8 +17,22 @@ const REAL = [
 
 describe('real bills', () => {
   it.each(REAL)('matches every line to the sen: $kwh kWh', ({ kwh, from, to, temporaryRules, ...lines }) => {
-    expect(calculateBill({ kwh, from, to, temporaryRules, sstPct: 0 })).toEqual({ ...lines, sstRm: 0 })
+    // The sub-meter does not round to 5 sen, so compare the exact total.
+    expect(calculateBill({ kwh, from, to, temporaryRules, sstPct: 0 })).toMatchObject({ ...lines, sstRm: 0 })
   })
+})
+
+// A real TNB bill: 8% service tax and the temporary 800 kWh limit. The home has older NEM solar,
+// so this checks the charges on imported kWh, before its NEM credit.
+it('matches a real TNB bill to the sen: 998 kWh, October 2026', () => {
+  const bill = calculateBill({ kwh: 998, from: '2026-10-01', to: '2026-10-31' })
+  expect(bill).toEqual({
+    energyRm: 269.76, capacityRm: 45.41, networkRm: 128.24, retailRm: 10, eeiRm: -4.99, afaRm: 36.03,
+    taxableRm: 104.13, sstRm: 8.33, kwtbbRm: 7.01, totalRm: 499.79, payableRm: 499.8,
+  })
+  // NEM credits energy, capacity and network on 998 kWh and takes the rebate back: RM61.37 printed.
+  expect(bill.totalRm - 269.76 - 45.41 - 128.24 + 4.99).toBeCloseTo(61.37, 8)
+  expect(payable(61.37)).toBe(61.35) // printed amount to pay, with a -RM0.02 rounding line
 })
 
 describe('rules', () => {
@@ -30,6 +44,11 @@ describe('rules', () => {
     expect(lineSen(690, 12.85)).toBe(8867)
     expect(lineSen(-690, 4.55)).toBe(-3140)
   })
+
+  it.each([[61.37, 61.35], [61.38, 61.4], [61.32, 61.3], [61.33, 61.35], [91.05, 91.05], [0, 0]])(
+    'pays RM%d as RM%d',
+    (total, pay) => expect(payable(total)).toBe(pay),
+  )
 
   it('charges 8% service tax by default, on the part above the limit', () => {
     const b = calculateBill({ kwh: 690, ...may })
