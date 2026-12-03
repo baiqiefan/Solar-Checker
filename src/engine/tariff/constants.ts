@@ -196,9 +196,9 @@ export const tariff = {
     label: 'Amount to pay is rounded to the nearest',
     value: 5,
     unit: 'sen',
-    source: 'Rounding line ("Pelarasan Penggenapan") on a real TNB bill for October 2026',
-    // First seen on this bill; TNB may have used it earlier.
-    effectiveFrom: '2026-10-01',
+    source: 'Rounding line ("Pelarasan Penggenapan") on real TNB bills for August to October 2026',
+    // Earliest bill we have; TNB may have used it earlier.
+    effectiveFrom: '2026-08-01',
     verified: true,
   } as Constant<number>,
 }
