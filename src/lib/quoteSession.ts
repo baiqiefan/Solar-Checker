@@ -4,7 +4,9 @@ import { emptyQuote, quoteNumber, validateQuote, type QuoteValues } from './quot
 import type { QuoteEstimate } from './quoteReview'
 import type { AnalysisState } from './analysisRequest'
 
-export type Household = Pick<CalculatorFormValues, 'location' | 'daytimeUsage' | 'monthlyBillMyr' | 'monthlyUsageKwh'>
+// Keep a snapshot of the household, roof and finance settings used by this quote.
+export type Household = Omit<CalculatorFormValues,
+  'quotedSystemSizeKwp' | 'quotedPriceMyr' | 'claimedMonthlySavingsMyr' | 'claimedPaybackYears'>
 
 export interface QuoteSession {
   values: QuoteValues
@@ -27,8 +29,11 @@ export function hasQuoteDraft(quote: QuoteSession) {
   })
 }
 
-export function householdFrom({ location, daytimeUsage, monthlyBillMyr, monthlyUsageKwh }: CalculatorFormValues): Household {
-  return { location, daytimeUsage, monthlyBillMyr, monthlyUsageKwh }
+export function householdFrom(values: CalculatorFormValues): Household {
+  const { location, daytimeUsage, monthlyBillMyr, monthlyUsageKwh, latitude, longitude, tiltDeg,
+    azimuthDeg, monthlyKwh, phase, airconNightHours, inverterKwac, includeRebate } = values
+  return { location, daytimeUsage, monthlyBillMyr, monthlyUsageKwh, latitude, longitude, tiltDeg,
+    azimuthDeg, monthlyKwh: [...monthlyKwh], phase, airconNightHours, inverterKwac, includeRebate }
 }
 
 export function reuseCalculator(quote: QuoteSession, calculator: CalculatorSession): QuoteSession {
@@ -49,17 +54,23 @@ export function reuseCalculator(quote: QuoteSession, calculator: CalculatorSessi
   }
 }
 
-export function calculatorForQuote(quote: QuoteSession, calculator: CalculatorSession, editHousehold: boolean): CalculatorSession {
+export function calculatorForQuote(quote: QuoteSession, editHousehold: boolean): CalculatorSession {
   const values = {
-    ...calculator.values,
-    ...(quote.household ?? {}),
-    quotedSystemSizeKwp: quote.values.systemKwp || calculator.values.quotedSystemSizeKwp,
-    quotedPriceMyr: quote.values.totalRm || calculator.values.quotedPriceMyr,
+    ...emptyCalculatorForm,
+    ...quote.household,
+    monthlyKwh: [...(quote.household?.monthlyKwh ?? emptyCalculatorForm.monthlyKwh)],
+    quotedSystemSizeKwp: quote.values.systemKwp,
+    quotedPriceMyr: quote.values.totalRm,
     claimedMonthlySavingsMyr: quote.values.monthlySavingsRm,
     claimedPaybackYears: quote.values.paybackYears,
   }
   const firstInvalid = [1, 2, 3].find(n => Object.keys(validateCalculatorStep(n, values)).length > 0)
   return { values, submitted: false, step: editHousehold ? 1 : firstInvalid ?? 4 }
+}
+
+function sameAmount(a: string, b: string): boolean {
+  const left = quoteNumber(a)
+  return left === null ? !a.trim() && !b.trim() : left === quoteNumber(b)
 }
 
 // Compare fields used by the current calculator's financial estimates. Installer
@@ -68,18 +79,24 @@ export function quoteMatch(quote: QuoteSession, calculator: CalculatorSession): 
   const home = quote.household
   if (!home) return 'unavailable'
   const input = calculator.values
+  const numericSettings = ['latitude', 'longitude', 'tiltDeg', 'azimuthDeg', 'airconNightHours', 'inverterKwac', 'monthlyBillMyr'] as const
   if (!calculator.submitted || home.location !== input.location || home.daytimeUsage !== input.daytimeUsage
-    || quoteNumber(home.monthlyBillMyr) !== quoteNumber(input.monthlyBillMyr)
-    || quoteNumber(home.monthlyUsageKwh) !== quoteNumber(input.monthlyUsageKwh)
-    || quoteNumber(quote.values.systemKwp) !== quoteNumber(input.quotedSystemSizeKwp)
-    || quoteNumber(quote.values.totalRm) !== quoteNumber(input.quotedPriceMyr)) return 'outdated'
-  // The current calculator cannot describe a battery-inclusive system.
-  return quote.values.batteryIncluded === 'yes' ? 'unavailable' : 'matched'
+    || home.phase !== input.phase || home.includeRebate !== input.includeRebate
+    || numericSettings.some(field => !sameAmount(home[field], input[field]))
+    || home.monthlyKwh.length !== 12 || input.monthlyKwh.length !== 12
+    || home.monthlyKwh.some((month, i) => !sameAmount(month, input.monthlyKwh[i]))
+    || !sameAmount(quote.values.systemKwp, input.quotedSystemSizeKwp)
+    || !sameAmount(quote.values.totalRm, input.quotedPriceMyr)) return 'outdated'
+  return supportsQuoteComparison(quote.values) ? 'matched' : 'unavailable'
+}
+
+export function supportsQuoteComparison(values: QuoteValues): boolean {
+  return values.batteryIncluded === 'no' && (quoteNumber(values.batteryCostRm) ?? 0) === 0
 }
 
 export function quoteEstimate(match: ReturnType<typeof quoteMatch>, state: AnalysisState, showExample: boolean): QuoteEstimate {
   if (match !== 'matched') return { status: match }
-  if (state.status !== 'ready') return { status: state.status }
+  if (state.status !== 'ready') return state
   if (state.analysis.source === 'demo' && !showExample) return { status: 'unavailable' }
   return { status: state.analysis.source, analysis: state.analysis }
 }
@@ -99,8 +116,20 @@ export function readQuoteSession(): QuoteSession {
     let household: Household | null = null
     const home = saved.household
     if (home && ['location', 'daytimeUsage', 'monthlyBillMyr', 'monthlyUsageKwh'].every(field => typeof home[field] === 'string')) {
-      const candidate = { ...emptyCalculatorForm, ...householdFrom(home) }
-      if ([1, 2].every(step => !Object.keys(validateCalculatorStep(step, candidate)).length)) household = householdFrom(candidate)
+      const defaults = householdFrom(emptyCalculatorForm)
+      const fields = Object.keys(defaults) as (keyof Household)[]
+      const valid = fields.every(field => field === 'monthlyKwh'
+        ? Array.isArray(home.monthlyKwh) && home.monthlyKwh.length === 12 && home.monthlyKwh.every((value: unknown) => typeof value === 'string')
+        : typeof home[field] === 'string')
+      if (valid) {
+        // Preserve partial linked details while editing the quote. The form
+        // validates a complete household and system before any analysis runs.
+        household = householdFrom({ ...emptyCalculatorForm, ...home })
+      } else if (!('monthlyKwh' in home)) {
+        // Old reviews have no roof, billing history or occupancy preset. Keep the
+        // known fields available for editing, but require a new engine calculation.
+        household = { ...defaults, location: home.location, monthlyBillMyr: home.monthlyBillMyr, monthlyUsageKwh: home.monthlyUsageKwh }
+      }
     }
     const calculatorDraft = saved.calculatorDraft ? restoreCalculatorSession(saved.calculatorDraft) : null
     return { values, household, calculatorDraft, generated: saved.generated === true && !Object.keys(validateQuote(values)).length }

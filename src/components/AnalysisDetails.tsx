@@ -33,13 +33,22 @@ function entry(text: string, unit: string) {
 
 function householdFields(values: CalculatorFormValues): Detail[] {
   const usage = usageOptions.find(option => option.value === values.daytimeUsage)
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const readings = values.monthlyKwh.map((amount, i) => months[i] + ' ' + entry(amount, 'kWh'))
   return [
     { label: 'Location', value: values.location || 'Not provided' },
-    { label: 'Monthly TNB bill', value: entry(values.monthlyBillMyr, 'RM') },
-    { label: 'Monthly consumption', value: entry(values.monthlyUsageKwh, 'kWh') },
+    { label: 'Latitude, longitude', value: values.latitude && values.longitude ? values.latitude + '°, ' + values.longitude + '°' : 'Not provided' },
+    { label: 'Monthly TNB bill supplied for reference', value: entry(values.monthlyBillMyr, 'RM') },
+    { label: 'Monthly consumption from bills', value: values.monthlyKwh.some(text => text.trim()) ? readings.join(' · ') : 'Not provided' },
+    { label: 'Electricity supply', value: values.phase === 'single' ? 'Single-phase' : values.phase === 'three' ? 'Three-phase' : 'Not provided' },
+    { label: 'Air-conditioning each night', value: entry(values.airconNightHours, 'hours') },
+    { label: 'Panel tilt', value: entry(values.tiltDeg, 'degrees') },
+    { label: 'Panel direction clockwise from north', value: entry(values.azimuthDeg, 'degrees') },
     { label: 'Daytime electricity use', value: usage?.title ?? 'Not provided' },
     { label: 'Quoted system capacity', value: entry(values.quotedSystemSizeKwp, 'kWp') },
-    { label: 'Quoted installation price', value: entry(values.quotedPriceMyr, 'RM') },
+    { label: 'Quoted inverter capacity', value: entry(values.inverterKwac, 'kWac') },
+    { label: 'Quoted price before rebates', value: entry(values.quotedPriceMyr, 'RM') },
+    { label: 'Apply modeled rebate', value: values.includeRebate === 'yes' ? 'Yes' : values.includeRebate === 'no' ? 'No' : 'Not provided' },
   ]
 }
 
@@ -145,7 +154,7 @@ export function CalculationTransparency({ values, analysis }: AnalysisProps) {
       <div className="analysis-audit">
         <p>{demo
           ? 'The dashboard uses an illustrative dataset independent of the details you entered.'
-          : 'These estimates come from the calculation engine. Actual electricity use, costs and savings can vary.'}</p>
+          : 'The model matches estimated hourly household demand with solar production. It calculates monthly bills from those energy flows. The bill amount you entered is a reference for comparison.'}</p>
         <div>
           <h3>User-provided information</h3>
           <DataList items={[

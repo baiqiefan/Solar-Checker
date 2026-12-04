@@ -4,9 +4,9 @@ The current Quote Checker accepts manual entry. The disabled file chooser in `Qu
 
 ## Using calculator estimates with a review
 
-The quote workflow matches the submitted location, bill, kWh, daytime usage, DC system size and quotation price. Numeric formats such as `20,000` and `20000.00` match. A quote with a battery needs a battery-aware engine before the report can present an independent estimate. Changes to installer claims alone do not alter the modeled household or system.
+The report compares claims with the submitted calculation for the same location, coordinates, roof tilt and bearing, twelve monthly kWh readings, occupancy, night-time air conditioning, supply phase, inverter rating, rebate choice, reference bill, DC capacity and installation price. Equivalent numeric formats match. An edited claim changes the comparison without changing the model. A changed model input requires recalculation. Confirm that the quote excludes battery storage and associated battery costs before using an independent comparison. Use the same pre-rebate installation price in the quote and calculator when modeling a rebate.
 
-The results dashboard and the quotation report reuse one input-bound provider result in memory. A fresh tab session or reload requests the provider again when needed. A saved manual review stores only entered fields and linked calculator details in session storage. When Phase 5 introduces more engine inputs, extend the match in `src/lib/quoteSession.ts` to cover those inputs before enabling their comparison.
+The results dashboard and the quotation report reuse one input-bound provider result in memory. A fresh tab session or reload requests the provider again when needed. A saved manual review stores only entered fields and linked calculator details in session storage. Older manual reviews can be reopened and completed with the roof and household measurements required by the engine. Service failures keep the manual review available.
 
 ## Proposed extraction response
 

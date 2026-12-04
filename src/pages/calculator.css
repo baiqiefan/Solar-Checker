@@ -80,6 +80,10 @@
 .calc-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.25rem; align-items: end; }
 .calc-full-width { grid-column: 1 / -1; }
 .calc-field { min-width: 0; }
+.calc-months { min-width: 0; border: 0; padding: 0; }
+.calc-months legend { font-weight: 650; }
+.calc-months p, .calc-full-width > p { color: var(--muted); margin: .4rem 0 .9rem; }
+.calc-month-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: .8rem; }
 .calc-label-row {
   position: relative;
   display: flex;

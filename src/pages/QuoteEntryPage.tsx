@@ -29,7 +29,7 @@ export default function QuoteEntryPage({quote, calculator, onChange, onSubmit, o
         <div>
           <h2>{quote.household ? 'Linked household' : 'Use your Solar Calculator details'}</h2>
           {quote.household ? <>
-            <p>{quote.household.location} · RM {quote.household.monthlyBillMyr} monthly bill · {quote.household.daytimeUsage} daytime use</p>
+            <p>{quote.household.location}{quote.household.monthlyBillMyr && <> · RM {quote.household.monthlyBillMyr} reference bill</>}</p>
             <button type="button" onClick={onEditHousehold}>Review or edit household details</button>
           </> : <>
             <p>Reuse your household details and fill any empty system price, capacity and savings claims from your completed calculator.</p>

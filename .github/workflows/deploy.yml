@@ -26,9 +26,13 @@ jobs:
           cache-dependency-path: package-lock.json
       - name: Install locked dependencies
         run: npm ci
+      - name: Verify release includes the calculator engine and test fixture
+        run: test -f src/engine/run.ts && test -f tests/fixtures/solar-kl.json
       - name: Run tests
         run: npm test
       - name: Type-check and build frontend
+        env:
+          VITE_API_ORIGIN: ${{ vars.VITE_API_ORIGIN }}
         run: npm run build
       - name: Upload static site
         uses: actions/upload-pages-artifact@v5.0.0

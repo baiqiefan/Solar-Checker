@@ -1,8 +1,10 @@
+import type { AnalysisState } from './analysisRequest'
 import { quoteNumber, type QuoteValues } from './quoteForm'
 import { formatMoney, formatNumber, formatPayback, type SolarAnalysis } from './solarAnalysis'
 
 export type QuoteEstimate =
-  | { status: 'unavailable' | 'outdated' | 'loading' | 'error' }
+  | Exclude<AnalysisState, { status: 'ready' }>
+  | { status: 'outdated' }
   | { status: 'engine' | 'demo'; analysis: SolarAnalysis }
 
 export interface Finding {
@@ -271,7 +273,7 @@ function compareClaims(q: QuoteValues, context: QuoteEstimate): Comparison[] {
   const inputs: { label: string; raw: string; unit: DisplayUnit; benchmark: number | null; unavailable?: string }[] = [
     { label: 'Monthly electricity savings', raw: q.monthlySavingsRm, unit: 'RM', benchmark: analysis?.monthlySavingsRm ?? null },
     { label: 'Annual electricity savings', raw: q.annualSavingsRm, unit: 'RM', benchmark: analysis?.annualSavingsRm ?? null },
-    { label: 'Payback period', raw: q.paybackYears, unit: 'years', benchmark: analysis?.payback.status === 'reached' ? analysis.payback.years : null,
+    { label: 'Simple payback period', raw: q.paybackYears, unit: 'years', benchmark: analysis?.payback.status === 'reached' ? analysis.payback.years : null,
       unavailable: analysis?.payback.status === 'not-reached' ? formatPayback(analysis.payback) : undefined },
     { label: 'Annual solar generation', raw: q.annualGenerationKwh, unit: 'kWh', benchmark: analysis?.energy.generationKwh ?? null },
   ]
@@ -286,7 +288,7 @@ function compareClaims(q: QuoteValues, context: QuoteEstimate): Comparison[] {
     if (claim === null) return row
     if (!usable) {
       row.explanation = context.status === 'outdated' ? 'The earlier calculation does not match this quotation.'
-        : unavailable ? 'The model does not give a numerical payback period for this comparison.'
+        : unavailable ? 'The model does not recover the investment within its projection period, so a numerical difference cannot be calculated.'
           : 'Independent estimate is not available yet.'
       return row
     }
@@ -328,10 +330,29 @@ export function reviewQuote(values: QuoteValues, monthlyBillRm: number | null, e
       question: 'Which assumptions did you use for ' + differences.map(row => row.label.toLowerCase()).join(', ') + ', and how do they compare with the calculator assumptions?',
     })
   }
-  const questions = [...new Set(findings
-    .filter(item => item.category !== 'Consistent' && item.category !== 'Independent Estimate Pending')
-    .map(item => item.question))]
-  return { pricePerKwp: Number.isFinite(pricePerKwp) ? pricePerKwp : null, findings, questions, costs, comparisons }
+  // Editing a claim updates the side-by-side comparison immediately. Only show the
+  // engine's claim-specific finding when it evaluated that exact value.
+  const modelChecks = estimate.status === 'engine' && estimate.analysis.source === 'engine'
+    ? (estimate.analysis.flags ?? []).filter(flag => {
+      const claims = estimate.analysis.assessedClaims
+      switch (flag.id) {
+        case 'system_larger_than_optimal':
+        case 'exceeds_phase_limit':
+          return true
+        case 'yield_above_sanity_range':
+          return claims?.annualYieldKwh === quoteNumber(values.annualGenerationKwh)
+        case 'savings_assume_full_offset':
+          return claims?.exportValueAssumedRmPerKwh === undefined && claims?.monthlySavingsRm === quoteNumber(values.monthlySavingsRm)
+        case 'payback_shorter_than_optimistic':
+          return claims?.paybackYears === quoteNumber(values.paybackYears)
+        case 'rebate_counted_wrongly':
+          // The quotation form does not capture a separate rebate amount or deduction.
+          return false
+      }
+    }) : []
+  const followups = findings.filter(item => item.category !== 'Consistent' && item.category !== 'Independent Estimate Pending')
+  const questions = [...new Set([...followups.map(item => item.question), ...modelChecks.map(flag => flag.questionForInstaller)])]
+  return { modelChecks, pricePerKwp: Number.isFinite(pricePerKwp) ? pricePerKwp : null, findings, questions, costs, comparisons }
 }
 
 export type QuoteReview = ReturnType<typeof reviewQuote>

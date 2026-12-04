@@ -59,7 +59,7 @@ export default function App() {
   }, [route, session.submitted, quote.generated, inQuoteCalculator])
 
   function openQuoteCalculator(editHousehold: boolean) {
-    setQuote(current => ({ ...current, calculatorDraft: calculatorForQuote(current, session, editHousehold) }))
+    setQuote(current => ({ ...current, calculatorDraft: calculatorForQuote(current, editHousehold) }))
     window.location.hash = 'quote-calculator'
   }
 
@@ -112,7 +112,7 @@ export default function App() {
     page = <QuoteReportPage values={quote.values} estimate={quoteEstimate(match, analysis.state, showExample)}
       monthlyBillRm={quote.household ? quoteNumber(quote.household.monthlyBillMyr) : null}
       demoAvailable={match === 'matched' && analysis.state.status === 'ready' && analysis.state.analysis.source === 'demo'}
-      onToggleDemo={() => setShowExample(current => !current)}
+      onRetry={analysis.retry} onToggleDemo={() => setShowExample(current => !current)}
       onEdit={() => { window.location.hash = 'quote-entry' }}
       onCalculate={() => openQuoteCalculator(false)}
       onClear={() => clearDialog.current?.showModal()} />

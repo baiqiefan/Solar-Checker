@@ -1,16 +1,20 @@
 import type { CalculatorFormValues } from './calculatorForm'
 import type { AnalysisProvider, SolarAnalysis } from './solarAnalysis'
 
+import { AnalysisFailure, type AnalysisOptions, type AnalysisStage, type FailureCode } from './analysisStatus'
+
 export type AnalysisState =
-  | { status: 'loading' | 'unavailable' | 'error' }
+  | { status: 'loading'; stage?: AnalysisStage }
+  | { status: 'unavailable' | 'error'; code?: FailureCode }
   | { status: 'ready'; analysis: SolarAnalysis }
 
-export async function requestAnalysis(provider: AnalysisProvider, values: CalculatorFormValues): Promise<AnalysisState> {
+export async function requestAnalysis(provider: AnalysisProvider, values: CalculatorFormValues, options: AnalysisOptions = {}): Promise<AnalysisState> {
   try {
-    const analysis = await provider(values)
+    const analysis = await provider(values, options)
     return analysis ? { status: 'ready', analysis } : { status: 'unavailable' }
-  } catch {
-    // Keep provider failures distinct from missing results and from an explicit demo.
+  } catch (error) {
+    if (error instanceof AnalysisFailure) return { code: error.code,
+      status: error.code === 'invalid-result' || error.code === 'calculation-failed' ? 'error' : 'unavailable' }
     return { status: 'error' }
   }
 }

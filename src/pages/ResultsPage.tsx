@@ -19,6 +19,33 @@ interface ResultsPageProps {
   onRetry: () => void
 }
 
+const issueMessages = {
+  'missing-input': ['More information is needed', 'Review your household, roof and quotation details to complete the calculation.'],
+  'api-unavailable': ['Solar data is unavailable', 'The solar data service could not supply hourly weather data for this site. Your entries are saved in this tab. Try again later.'],
+  'engine-unavailable': ['Calculation engine unavailable', 'This build is missing the calculation engine. Your inputs and manual quotation review are still available.'],
+  'invalid-result': ['Calculation result unavailable', 'The result failed its consistency checks. You can review your inputs or retry the calculation.'],
+  'calculation-failed': ['The analysis could not be completed', 'Your entries are still here. Try again or review your inputs.'],
+} as const
+
+function AnalysisPending({ state, onRetry, onReview }: Pick<ResultsPageProps, 'onReview' | 'onRetry'> & { state: Exclude<AnalysisState, {status: 'ready'}> }) {
+  if (state.status === 'loading') {
+    const stage = state.stage
+    return <section className="analysis-panel analysis-state" role="status" aria-live="polite" aria-busy="true">
+      <h2>{stage === 'loading-solar' ? 'Loading hourly solar data…' : stage === 'calculating' ? 'Calculating your household estimate…' : 'Preparing the analysis…'}</h2>
+      {stage === 'loading-solar' && <p>The first weather request for a location can take about a minute.</p>}
+    </section>
+  }
+  const [title, description] = state.code ? issueMessages[state.code] : state.status === 'error'
+    ? issueMessages['calculation-failed'] : ['Analysis unavailable', 'The model returned no results for these inputs. You can review your answers or try again.']
+  return <section className="analysis-panel analysis-state" role="alert">
+    <h2>{title}</h2>
+    <p>{description}</p>
+    {state.code === 'missing-input'
+      ? <button type="button" className="button button-primary" onClick={onReview}>Review my inputs</button>
+      : <button type="button" className="button button-primary" onClick={onRetry}>Try again</button>}
+  </section>
+}
+
 export function AnalysisView({ values, state, onReview, onStartNew, onRetry }: ResultsPageProps) {
   const confirmNew = useRef<HTMLDialogElement>(null)
   return (
@@ -63,13 +90,7 @@ export function AnalysisView({ values, state, onReview, onStartNew, onRetry }: R
           <p><a className="button button-secondary" href="#quote-checker">Review my quotation</a></p>
         </div>
       ) : (
-        <section className="analysis-panel analysis-state" role={state.status === 'error' ? 'alert' : 'status'}>
-          {state.status === 'loading' ? <h2>Preparing the analysis…</h2> : <>
-            <h2>{state.status === 'error' ? 'The analysis could not be completed' : 'Analysis unavailable'}</h2>
-            <p>{state.status === 'error' ? 'Your entries are still here. Try again or review your inputs.' : 'The model returned no results for these inputs. You can review your answers or try again.'}</p>
-            <button type="button" className="button button-primary" onClick={onRetry}>Try again</button>
-          </>}
-        </section>
+        <AnalysisPending state={state} onReview={onReview} onRetry={onRetry} />
       )}
 
       <dialog className="analysis-reset" ref={confirmNew} aria-labelledby="reset-title" aria-describedby="reset-description">

@@ -7,12 +7,12 @@ import { DEMO_LABEL } from '../../src/lib/solarAnalysis'
 import { reviewQuote, type QuoteEstimate } from '../../src/lib/quoteReview'
 import QuoteReportPage, { questionsToText } from '../../src/pages/QuoteReportPage'
 
-const quote = { ...emptyQuote, installerName: 'Example company', totalRm: '20000', systemKwp: '5', monthlySavingsRm: '300' }
+const quote = { ...emptyQuote, installerName: 'Example company', totalRm: '20000', systemKwp: '5', monthlySavingsRm: '300', batteryIncluded: 'no' }
 const sample = getDemoResults(emptyCalculatorForm)
 const noAction = () => {}
 function render(estimate: QuoteEstimate) {
   return renderToStaticMarkup(<QuoteReportPage values={quote} estimate={estimate} monthlyBillRm={null}
-    onEdit={noAction} onCalculate={noAction} onClear={noAction} />)
+    onEdit={noAction} onCalculate={noAction} onClear={noAction} onRetry={noAction} />)
 }
 
 describe('quotation report', () => {
@@ -39,6 +39,17 @@ describe('quotation report', () => {
     const demo = reviewQuote(quote, null, { status: 'demo', analysis: sample })
     expect(real.questions.some(q => q.includes('calculator assumptions'))).toBe(true)
     expect(demo.questions.some(q => q.includes('calculator assumptions'))).toBe(false)
+  })
+
+  it('keeps the manual review on solar data errors and distinguishes fetching from calculating', () => {
+    const failed = render({ status: 'error', code: 'api-unavailable' })
+    for (const text of ['solar data service is unavailable','Retry calculation','Print / Save as PDF','RM 4,000']) expect(failed).toContain(text)
+    expect(failed).not.toContain(DEMO_LABEL)
+    const loading = render({ status: 'loading', stage: 'loading-solar' })
+    expect(loading).toContain('Loading solar data')
+    expect(loading).not.toContain('Retry calculation')
+    expect(render({ status: 'loading', stage: 'calculating' })).toContain('Calculating the matching household estimate')
+    expect(render({ status: 'error', code: 'invalid-result' })).toContain('withheld the estimates')
   })
 
   it('formats the same questions displayed in the report for copying', () => {

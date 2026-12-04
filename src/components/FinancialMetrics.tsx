@@ -38,7 +38,7 @@ export default function FinancialMetrics({ analysis }: { analysis: SolarAnalysis
         <MetricCard title="Monthly electricity savings" icon={Wallet} value={formatMoney(analysis.monthlySavingsRm)}
           detail={monthlyDetail} demo={demo} featured />
         <MetricCard title="Annual electricity savings" icon={CalendarDays} value={formatMoney(analysis.annualSavingsRm)}
-          detail={range ? 'Scenario range: ' + formatMoney(range.low) + ' to ' + formatMoney(range.high) + '.' : 'Estimated savings in the first year.'} demo={demo} />
+          detail={range ? 'Across modeled usage scenarios, ' + formatMoney(range.low) + ' to ' + formatMoney(range.high) + '.' : 'Estimated savings in the first year.'} demo={demo} />
         <MetricCard title="Monthly TNB bill after solar" icon={ReceiptText} value={formatMoney(analysis.monthlyBillAfterRm)}
           detail="Estimated average monthly payment." demo={demo} />
         <MetricCard title="Investment payback period" icon={Clock3} value={formatPayback(analysis.payback)}

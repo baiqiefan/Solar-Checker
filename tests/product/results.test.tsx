@@ -56,6 +56,25 @@ describe('results dashboard', () => {
     expect(renderState(unavailable)).toContain('Analysis unavailable')
   })
 
+  it('shows solar loading and calculation stages and keeps financial cards hidden until success', () => {
+    for (const [stage, heading] of [['loading-solar', 'Loading hourly solar data'], ['calculating', 'Calculating your household estimate']] as const) {
+      const html = renderState({ status: 'loading', stage })
+      expect(html).toContain(heading)
+      expect(html).toContain('aria-busy="true"')
+      expect(html).not.toMatch(/metric-value|Try again/)
+    }
+    for (const [code, heading] of [
+      ['api-unavailable', 'Solar data is unavailable'], ['missing-input', 'More information is needed'],
+      ['invalid-result', 'Calculation result unavailable'], ['engine-unavailable', 'Calculation engine unavailable'],
+      ['calculation-failed', 'The analysis could not be completed'],
+    ] as const) {
+      const html = renderState({ status: 'error', code })
+      expect(html).toContain(heading)
+      expect(html).toContain(code === 'missing-input' ? 'Review my inputs' : 'Try again')
+      expect(html).not.toMatch(/metric-value|Illustrative Results Only/)
+    }
+  })
+
   it('starts a fresh, independent calculator session', () => {
     const session = createCalculatorSession()
     session.values.location = 'Selangor'

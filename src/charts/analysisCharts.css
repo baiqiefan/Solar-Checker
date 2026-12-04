@@ -36,6 +36,7 @@
 .energy-split span { flex-basis: 0; }
 .energy-split span:first-child { background: #24614c; }
 .energy-split span:last-child { background: #ba9341; }
+.energy-shares { color: var(--muted); font-size: .88rem; line-height: 1.4; }
 .energy-flows { margin: .35rem 0 0; }
 .energy-flows > div { padding: .65rem 0; border-bottom: 1px solid var(--line); }
 .energy-flows > div:last-child { border-bottom: 0; }
@@ -55,5 +56,8 @@
   .bill-values dd { font-size: 1rem; }
 }
 
+.projection-finance { margin-top: 1rem; }
+.projection-finance h3 { font-size: 1.04rem; font-weight: 620; color: var(--forest); }
+.projection-finance .projection-values { margin-top: .5rem; }
 .projection-limits { margin-top: .75rem; color: var(--muted); font-size: .9rem; line-height: 1.5; }
 .projection-limits p + p { margin-top: .25rem; }
