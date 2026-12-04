@@ -221,6 +221,15 @@ export type FetchLike = (url: string) => Promise<{
   text(): Promise<string>
 }>
 
+export class PvgisHttpError extends Error {
+  readonly status: number
+
+  constructor(status: number, detail: string) {
+    super(`PVGIS HTTP ${status}${detail ? `: ${detail}` : ''}`)
+    this.status = status
+  }
+}
+
 /** Fetch and convert. Throws with PVGIS's own message on errors (e.g. location over the sea). */
 export async function fetchPvgisSeries(req: PvgisRequest, fetchImpl: FetchLike): Promise<SolarSeries> {
   const res = await fetchImpl(buildPvgisUrl(req))
@@ -231,7 +240,7 @@ export async function fetchPvgisSeries(req: PvgisRequest, fetchImpl: FetchLike):
     } catch {
       /* body wasn't JSON */
     }
-    throw new Error(`PVGIS HTTP ${res.status}${detail ? `: ${detail}` : ''}`)
+    throw new PvgisHttpError(res.status, detail)
   }
   return seriesFromPvgisJson(await res.json(), req)
 }

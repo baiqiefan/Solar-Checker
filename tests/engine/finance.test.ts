@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { SimInput } from '../../src/lib/types.js'
 import { financeAssumptions } from '../../src/engine/finance/assumptions.js'
 import { buildCashFlows, discountedPayback, irrPct, npv, projectSavings, simplePayback } from '../../src/engine/finance/cashflow.js'
+import { estimatedInverterCostRm } from '../../src/engine/finance/inverter.js'
 import { netCostRm, rebateRm } from '../../src/engine/finance/rebate.js'
 import { sizeSweep } from '../../src/engine/finance/sweep.js'
 import { simulateYear } from '../../src/engine/simulate.js'
@@ -9,6 +10,17 @@ import { simulateYear } from '../../src/engine/simulate.js'
 // RM100 a year with export credit for 10 years, then RM40.
 const savings = [...Array<number>(10).fill(100), ...Array<number>(15).fill(40)]
 const project = { yearlySavingsRm: savings, netCostRm: 150 }
+
+describe('installed inverter price', () => {
+  it.each([[0, 0], [0.1, 3400], [3, 3400], [3.01, 4800], [5, 4800], [5.01, 6400],
+    [8, 6400], [8.01, 7800], [10, 7800], [10.5, 8190], [15, 11700]])('%s kW costs RM%s', (kwac, cost) => {
+    expect(estimatedInverterCostRm(kwac)).toBe(cost)
+  })
+
+  it.each([-1, NaN, Infinity, -Infinity])('rejects %s kW', kwac => {
+    expect(() => estimatedInverterCostRm(kwac)).toThrow(/inverterKwac/)
+  })
+})
 
 describe('cash flows and returns', () => {
   it('applies price increases from year two and the replacement cost in its year', () => {
@@ -22,7 +34,7 @@ describe('cash flows and returns', () => {
   it('discounts year-end savings and interpolates the recovery within a year', () => {
     // At 25%, PVs of RM125 and RM156.25 are RM100 each. The RM150 outlay leaves NPV RM50.
     const flows = [-150, 125, 156.25]
-    expect(npv(flows, 25)).toBe(50)
+    expect(npvm(flows, 25)).toBe(50)
     expect(discountedPayback(flows, 25)).toBe(1.5)
     expect(simplePayback(flows)).toBeCloseTo(1 + 25 / 156.25)
     expect(npv([-100, 104])).toBeCloseTo(0) // Default discount is 4%.
@@ -166,11 +178,21 @@ describe('monthly bills, rebate and size sweep', () => {
     expect(bestSizeKwp).toBe(1.5)
   })
 
+  it('uses each inverter size for estimates and the same entered cost for every size', () => {
+    const finance = { ...home.finance, inverterReplacementYear: 1 }
+    const estimated = sizeSweep({ ...home, finance }, solar).points
+    const entered = sizeSweep({ ...home, finance: { ...finance, inverterReplacementCostRm: 125 } }, solar).points
+    for (const [i, point] of estimated.entries()) {
+      const cost = point.kwp <= 3 ? 3400 : 4800
+      expect(point.npvRm).toBeCloseTo(entered[i].npvRm! + 125 - cost, 8)
+    }
+  })
+
   it('keeps gross savings available when the import tier makes all NPVs unknown', () => {
-    const highLoad: SimInput = { ...home, monthlyKwh: Array(12).fill(1650), occupancy: 'out_weekdays', airconNightHours: 12 }
+    const highLoad: SimInput = { ...home, inverterKwac: 2, monthlyKwh: Array(12).fill(1650), occupancy: 'out_weekdays', airconNightHours: 12 }
     const noon = { ...solar, hourlyKwhPerKwp: solar.hourlyKwhPerKwp.map((_, h) => h % 24 === 12 ? 1 : 0) }
     // Only one hour of solar per day. Imports stay above 1,500 kWh and some weekday exports earn an unknown rate.
-    const year = simulateYear({ ...highLoad, inverterKwac: 2 }, noon, 'mid')
+    const year = simulateYear(highLoad, noon, 'mid')
     expect(year.year1SavingsRm).toBeNull()
     expect(year.year1SavingsNoCreditRm).toBeGreaterThan(0)
     const { points, bestSizeKwp } = sizeSweep(highLoad, noon)
@@ -184,7 +206,7 @@ describe('monthly bills, rebate and size sweep', () => {
 })
 
 describe('homeowner assumptions', () => {
-  it('reports defaults and identifies the cost left out', () => {
+  it('reports defaults and identifies the seller behind the estimate', () => {
     const rows = financeAssumptions({ ...home, finance: undefined, includeRebate: false })
     const values = Object.fromEntries(rows.map(row => [row.id, row.value]))
     expect(values).toMatchObject({
@@ -192,10 +214,21 @@ describe('homeowner assumptions', () => {
       'finance.discountRatePct': 4, 'finance.inverterReplacementYear': 12, 'finance.exportCredit': 10,
       'finance.applicationFee': 7.5,
     })
-    expect(values['finance.inverterReplacementCostRm']).toMatch(/left out/i)
+    const replacement = rows.find(row => row.id === 'finance.inverterReplacementCostRm')
+    expect(replacement).toMatchObject({ value: 3400, unit: 'RM' })
+    expect(replacement?.source).toMatch(/estimate.*one seller.*advertised.*October 2026.*https:\/\/trexon\.my/i)
     expect(values['finance.degradationModel']).toMatch(/worked out again/)
     expect(values['finance.sweepPrice']).toMatch(/per kWp stays constant/)
     expect(rows.some(row => row.id === 'finance.rebate')).toBe(false)
+  })
+
+  it('identifies a price scaled above the largest listed inverter', () => {
+    const rows = financeAssumptions({ ...home, inverterKwac: 12 })
+    expect(rows.find(row => row.id === 'finance.inverterReplacementCostRm')).toMatchObject({
+      label: expect.stringMatching(/scaled up from 10 kW/), value: 9360,
+    })
+    const entered = financeAssumptions({ ...home, inverterKwac: 12, finance: { inverterReplacementCostRm: 9000 } })
+    expect(entered.find(row => row.id === 'finance.inverterReplacementCostRm')?.label).not.toMatch(/scaled/)
   })
 
   it('reports entered settings and the contingent rebate based on AC capacity', () => {
@@ -205,6 +238,7 @@ describe('homeowner assumptions', () => {
     for (const [key, value] of Object.entries(finance)) {
       expect(rows.find(row => row.id === `finance.${key}`)).toMatchObject({ value, source: 'Entered finance assumption' })
     }
+    expect(rows.find(row => row.id === 'finance.sweepPrice')?.value).toMatch(/every size.*entered/i)
     // The quote states 0.1 kWac, so the estimate is RM60 even though the panels are 2 kWp.
     const rebate = rows.find(row => row.id === 'finance.rebate')
     expect(rebate?.value).toBe(60)
