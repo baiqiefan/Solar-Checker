@@ -3,6 +3,7 @@ import { CheckCircle2, ChevronDown, CircleHelp, ClipboardList, Copy, FileQuestio
 import QuoteCostChart from '../charts/QuoteCostChart'
 import { quoteNumber, type QuoteValues } from '../lib/quoteForm'
 import { reviewQuote, type Finding, type QuoteEstimate } from '../lib/quoteReview'
+import { supportsQuoteComparison } from '../lib/quoteSession'
 import { DEMO_LABEL, formatMoney, formatNumber } from '../lib/solarAnalysis'
 import './quoteReport.css'
 
@@ -13,6 +14,7 @@ interface ReportProps {
   onEdit: () => void
   onCalculate: () => void
   onClear: () => void
+  onRetry?: () => void
   demoAvailable?: boolean
   onToggleDemo?: () => void
 }
@@ -109,18 +111,27 @@ function InstallerQuestions({ questions }: { questions: string[] }) {
   </section>
 }
 
-function estimateMessage(status: QuoteEstimate['status']) {
-  switch (status) {
+function estimateMessage(estimate: QuoteEstimate) {
+  if ((estimate.status === 'unavailable' || estimate.status === 'error') && estimate.code) {
+    switch (estimate.code) {
+      case 'api-unavailable': return 'The solar data service is unavailable. You can retry and keep reviewing the figures you entered.'
+      case 'engine-unavailable': return 'The calculation engine is unavailable in this build. The quotation checks use the figures you entered.'
+      case 'missing-input': return 'The calculator needs more household or system details before it can compare these claims.'
+      case 'invalid-result': return 'The calculation returned inconsistent or incomplete results. The report has withheld the estimates.'
+      case 'calculation-failed': return 'The calculation could not finish. You can retry with your saved household and quotation details.'
+    }
+  }
+  switch (estimate.status) {
     case 'demo': return 'An independent estimate for this quotation is unavailable. The comparison uses a fixed example installation.'
-    case 'engine': return 'The independent estimates come from the calculator result matched to this quotation.'
+    case 'engine': return 'These estimates use the same household, roof and system as this quotation. Savings use the first model year and its average month. Payback uses the modeled simple payback period.'
     case 'outdated': return 'The previous calculator inputs differ from this quotation. Recalculate with the updated details to request a matching estimate.'
-    case 'loading': return 'Checking for a matching calculator result.'
+    case 'loading': return estimate.stage === 'calculating' ? 'Calculating the matching household estimate.' : 'Loading solar data for the matching household estimate.'
     case 'error': return 'The calculator could not return an estimate. You can still review all quotation checks.'
     default: return 'An independent estimate for this quotation is unavailable. The quotation checks use the figures you entered.'
   }
 }
 
-export default function QuoteReportPage({ values, estimate, monthlyBillRm, onEdit, onCalculate, onClear, demoAvailable, onToggleDemo }: ReportProps) {
+export default function QuoteReportPage({ values, estimate, monthlyBillRm, onEdit, onCalculate, onClear, onRetry, demoAvailable, onToggleDemo }: ReportProps) {
   const review = reviewQuote(values, monthlyBillRm, estimate)
   const missing = review.findings.filter(f => f.category === 'Information Missing').length
   const inconsistent = review.findings.filter(f => f.category === 'Potential Inconsistency').length
@@ -131,7 +142,9 @@ export default function QuoteReportPage({ values, estimate, monthlyBillRm, onEdi
   const followup = review.findings.find(f => f.category === 'Potential Inconsistency') ?? review.findings.find(f => f.category === 'Needs Clarification')
   const analysis = 'analysis' in estimate ? estimate.analysis : null
   const demo = estimate.status === 'demo' || analysis?.source === 'demo'
-  const provenance = estimateMessage(demo ? 'demo' : estimate.status)
+  const provenance = estimateMessage(demo && analysis ? { status: 'demo', analysis } : estimate)
+  const canModel = supportsQuoteComparison(values)
+  const canRetry = (estimate.status === 'error' || (estimate.status === 'unavailable' && estimate.code === 'api-unavailable')) && !!onRetry
   const columns = ['Claim', 'Installer', demo ? 'Illustrative example' : 'Independent estimate', 'Absolute difference', 'Difference (%)', 'Explanation']
   return (
     <main className="wrap quote-report">
@@ -182,8 +195,10 @@ export default function QuoteReportPage({ values, estimate, monthlyBillRm, onEdi
       <section className="qr-section" aria-labelledby="quote-comparison-heading">
         <h2 id="quote-comparison-heading">Installer claims and estimates</h2>
         <div className={demo ? 'qr-provenance qr-demo' : 'qr-provenance'}><Info size={18} aria-hidden="true" />
-          <div>{demo && <strong>{DEMO_LABEL}</strong>}<p>{provenance}</p>
-            {values.batteryIncluded === 'yes' && estimate.status !== 'engine' && <p>The current calculator has no battery input. A battery-specific estimate is unavailable.</p>}
+          <div>{demo && <strong>{DEMO_LABEL}</strong>}<p role="status">{provenance}</p>
+            {!canModel && <p>{values.batteryIncluded === 'yes'
+              ? 'The engine models solar without battery storage. This battery-inclusive quotation can be reviewed manually.'
+              : 'Confirm that the installation excludes battery storage and associated battery costs before comparing its estimates.'}</p>}
           </div>
         </div>
         <p className="qr-description">The percentage is the absolute difference divided by a positive estimate. A missing, zero or negative estimate has no percentage comparison.</p>
@@ -195,7 +210,9 @@ export default function QuoteReportPage({ values, estimate, monthlyBillRm, onEdi
           </tr>)}</tbody>
         </table>
         <div className="qr-actions qr-interactive">
-          {estimate.status !== 'engine' && <button type="button" className="button button-secondary" onClick={onCalculate}>
+          {!canModel && <button type="button" className="button button-secondary" onClick={onEdit}>Review battery details</button>}
+          {canRetry && <button type="button" className="button button-secondary" onClick={onRetry}>Retry calculation</button>}
+          {canModel && estimate.status !== 'engine' && estimate.status !== 'loading' && <button type="button" className="button button-secondary" onClick={onCalculate}>
             {estimate.status === 'outdated' ? 'Recalculate with this quotation' : 'Open Solar Calculator'}
           </button>}
           {demoAvailable && onToggleDemo && <button type="button" className="qr-link-button" aria-pressed={demo} onClick={onToggleDemo}>
@@ -204,6 +221,12 @@ export default function QuoteReportPage({ values, estimate, monthlyBillRm, onEdi
         </div>
       </section>
 
+      {review.modelChecks.length > 0 && <section className="qr-section" aria-labelledby="quote-model-checks">
+        <h2 id="quote-model-checks">Checks from the household model</h2>
+        {review.modelChecks.map(flag => <div className="qr-finding" key={flag.id}>
+          <h3>{flag.title}</h3><p>{flag.explanation}</p>
+        </div>)}
+      </section>}
       <Findings findings={review.findings} />
       <InstallerQuestions key={review.questions.join('\n')} questions={review.questions} />
 

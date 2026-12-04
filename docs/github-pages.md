@@ -1,6 +1,6 @@
 # Frontend hosting on GitHub Pages
 
-The team selected GitHub Pages for the static frontend. Its production address is [Solar-Checker](https://baiqiefan.github.io/Solar-Checker/). The backend proposal below needs teammate approval.
+The team selected GitHub Pages for the static frontend. Its production address is [Solar-Checker](https://baiqiefan.github.io/Solar-Checker/). The weather service runs on a separate HTTPS origin.
 
 ## Repository owner setup
 
@@ -26,20 +26,10 @@ Open `http://localhost:4173/Solar-Checker/` on the default preview port. Check t
 
 For ordinary development, `npm run dev` serves the app at the root of the printed local URL. Vite prefixes production HTML, styles, and JavaScript with `/Solar-Checker/`. Public assets referenced from React should use `import.meta.env.BASE_URL`. [Vite deployment guide](https://vite.dev/guide/static-deploy.html#github-pages)
 
-## Backend proposal for teammate approval
+## Weather service and configuration
 
-The earlier Vercel design in `PROJECT.md` and `docs/DECISIONS.md` on `main` describes both a static site and server functions. Pages serves site files. Requests to a relative `/api/solar` or `/api/parse` on a Pages URL will not run those functions.
+The Pages frontend calls the separate Vercel solar function at `https://solar-checker-five.vercel.app/api/solar`. Each GET sends four public weather parameters: rounded latitude, longitude, panel tilt and compass azimuth. The service permits the Pages origin `https://baiqiefan.github.io` through CORS. Local Vite development and preview forward this endpoint through the local server. Requests can take 8–35 seconds on a cold cache, and the frontend times out after 65 seconds. Household bills, prices, installer names and documents stay out of that request.
 
-| Capability | Hosting and current behavior |
-| --- | --- |
-| Manual calculator, quotation checks, reports and PDF printing | Run in the browser. The current calculator provider is an explicitly labeled fixture. Manual review works without a backend and the quotation report makes example comparisons opt-in. |
-| Solar resource data for real estimates | `main` contains the Vercel function `GET /api/solar`. It validates coordinates and roof angles, fetches PVGIS and caches responses. Host it separately for the browser-side engine. The NASA POWER fallback described in the project brief is planned. |
-| ILMU document reading and explanations | Extraction of bills and quotations and multilingual explanations need server-side ILMU calls. Document upload is currently disabled. The proposed `POST /api/parse` endpoint and extraction interface are future work. See the [document extraction handoff](quote-extraction.md). |
+The default endpoint requires no frontend configuration. To use a different service, set the public HTTPS origin in the Actions repository **variable** `VITE_API_ORIGIN` under **Settings → Secrets and variables → Actions → Variables**, then rebuild. Configure the replacement service to allow the Pages origin. Keep private credentials in backend secrets. The frontend needs only the public origin.
 
-**Proposed connection.** Retain the existing solar function on a separate HTTPS backend, such as a Vercel Functions project. Agree on its production origin with Dev A. At integration time, provide the frontend with only that public origin (for example a repository variable named `VITE_API_ORIGIN`) and build endpoint URLs against it. Configure this only once there is a real caller. Keep `ILMU_API_KEY` and any other credentials in the backend host’s secret store. Every `VITE_*` value is public in the browser bundle.
-
-**Required backend change.** The current solar function on `main` does not return cross-origin headers. On the backend, allow the exact frontend origin `https://baiqiefan.github.io` (origins have no path), return the appropriate CORS headers on errors too, and handle preflight for future document POST requests. Use a separate explicit local-development origin when needed. Validate parameters, limit upstream requests, and constrain file size/type and ILMU usage on the backend. CORS alone does not control who can call a public endpoint. Process uploaded documents transiently and keep their contents out of logs and caches.
-
-**Failure behavior.** If a real calculation cannot obtain solar data, return an error or an unavailable estimate through the existing provider interface. Keep quotation entry, consistency findings, and printing usable. Never substitute the example fixture in a real provider’s error path.
-
-**Approval needed.** Agree on the backend host and URL, allowed origins, which endpoints are ready, and who manages credentials and usage limits. Record the accepted split in the shared decision log and update the Vercel frontend reference in the project brief when integrating on `main`.
+The calculation engine and quotation checks run in the browser. Manual quotation review remains available during a weather-service outage. ILMU document extraction remains separate Phase 6 work. [Calculator integration and reproducible test](dashboard-engine-integration.md) · [Document extraction handoff](quote-extraction.md)

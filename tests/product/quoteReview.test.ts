@@ -107,6 +107,26 @@ describe('independent estimates and installer claims', () => {
     expect(compared.comparisons[3].percentageDifference).toBe('0%')
   })
 
+  it('shows model questions only for the matching quote and the claim actually assessed', () => {
+    const model: SolarAnalysis = {
+      ...engine, assessedClaims: { monthlySavingsRm: 225 }, flags: [
+        { id: 'savings_assume_full_offset', severity: 'warning', title: 'Savings estimate',
+          explanation: 'The estimated savings differ.', questionForInstaller: 'What export credits are assumed?' },
+        { id: 'exceeds_phase_limit', severity: 'info', title: 'Inverter rating',
+          explanation: 'Confirm the quoted rating.', questionForInstaller: 'What is the rated inverter capacity?' },
+      ],
+    }
+    const matching = review({ monthlySavingsRm: '225.00' }, { status: 'engine', analysis: model })
+    expect(matching.modelChecks.map(flag => flag.id)).toEqual(['savings_assume_full_offset', 'exceeds_phase_limit'])
+    expect(matching.questions).toContain('What export credits are assumed?')
+    for (const changed of ['200', '']) {
+      const updated = review({ monthlySavingsRm: changed }, { status: 'engine', analysis: model })
+      expect(updated.modelChecks.map(flag => flag.id)).toEqual(['exceeds_phase_limit'])
+      expect(updated.questions).not.toContain('What export credits are assumed?')
+    }
+    expect(review({}, { status: 'outdated' }).modelChecks).toEqual([])
+  })
+
   it('uses illustrative language for demos and never treats them as an independent assessment', () => {
     const result = review({ monthlySavingsRm: '225' }, { status: 'demo', analysis: demo })
     expect(result.comparisons[0].explanation).toContain('illustrative example')

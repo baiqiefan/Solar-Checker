@@ -1,6 +1,6 @@
 import { Pencil } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { usageOptions } from '../lib/calculatorForm'
+import { months, usageOptions } from '../lib/calculatorForm'
 import type { CalculatorFormValues } from '../lib/calculatorForm'
 
 function ReviewGroup({ title, onEdit, children }: { title: string; onEdit: () => void; children: ReactNode }) {
@@ -34,14 +34,22 @@ export function CalculatorReview({ values, onEdit }: { values: CalculatorFormVal
       <ReviewGroup title="Household information" onEdit={() => onEdit(1)}>
         <ReviewLine label="Location" value={values.location} />
         <ReviewLine label="Monthly TNB bill" value={values.monthlyBillMyr} unit="RM" />
-        <ReviewLine label="Monthly consumption" value={values.monthlyUsageKwh} unit="kWh" />
+        <ReviewLine label="Approximate coordinates" value={values.latitude + '° N, ' + values.longitude + '° E'} />
+        <div><dt>Monthly consumption</dt><dd><details><summary>View all twelve readings</summary><dl>{months.map((month, i) =>
+          <ReviewLine key={month} label={month} value={values.monthlyKwh[i]} unit="kWh" />)}</dl></details></dd></div>
       </ReviewGroup>
       <ReviewGroup title="Electricity usage" onEdit={() => onEdit(2)}>
         <ReviewLine label="Daytime usage" value={usage?.title} />
+        <ReviewLine label="Night air conditioning" value={values.airconNightHours} unit="hours" />
+        <ReviewLine label="Supply" value={values.phase && (values.phase === 'single' ? 'Single-phase' : 'Three-phase')} />
       </ReviewGroup>
       <ReviewGroup title="Solar quotation" onEdit={() => onEdit(3)}>
         <ReviewLine label="Proposed capacity" value={values.quotedSystemSizeKwp} unit="kWp" />
-        <ReviewLine label="Installation price" value={values.quotedPriceMyr} unit="RM" />
+        <ReviewLine label="Panel tilt" value={values.tiltDeg} unit="°" />
+        <ReviewLine label="Compass bearing" value={values.azimuthDeg} unit="°" />
+        <ReviewLine label="Inverter AC rating" value={values.inverterKwac} unit="kW AC" />
+        <ReviewLine label="Rebate" value={values.includeRebate && (values.includeRebate === 'yes' ? 'Model the applicable rebate' : 'Exclude rebate')} />
+        <ReviewLine label="Price before rebates" value={values.quotedPriceMyr} unit="RM" />
         <ReviewLine label="Claimed monthly savings" value={values.claimedMonthlySavingsMyr} unit="RM" />
         <ReviewLine label="Claimed payback" value={values.claimedPaybackYears} unit="years" />
       </ReviewGroup>

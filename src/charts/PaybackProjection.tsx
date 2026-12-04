@@ -19,12 +19,16 @@ export default function PaybackProjection({ analysis }: { analysis: SolarAnalysi
   const paybackYear = analysis.payback.status === 'reached' ? analysis.payback.years : null
   const showMarker = paybackYear !== null && endpoint !== undefined && paybackYear >= visible[0].year && paybackYear <= endpoint.year
 
+  const discounted = analysis.discountedPaybackYears
+  const discountedLabel = discounted != null ? formatPayback({ status: 'reached', years: discounted })
+    : discounted === null && analysis.npvRm != null ? formatPayback({ status: 'not-reached' }) : 'Unavailable'
+
   return (
     <figure className="analysis-panel analysis-chart projection-panel" aria-labelledby="projection-heading">
       <figcaption className="projection-heading">
         <div>
           <h2 id="projection-heading">Investment payback projection</h2>
-          <p>Gross savings add up the electricity savings. Net cash flow also accounts for the installation cost and any other modeled costs.</p>
+          <p>Gross savings add up the modeled electricity bill savings. Net cash flow includes the upfront investment and modeled replacement costs.</p>
         </div>
         {horizons.length > 0 && (
           <fieldset className="projection-controls">
@@ -64,7 +68,7 @@ export default function PaybackProjection({ analysis }: { analysis: SolarAnalysi
             </LineChart>
           </ResponsiveContainer>
           <dl className="projection-values" aria-live="polite">
-            <div><dt>Initial installation cost</dt><dd>{formatMoney(analysis.initialCostRm)}</dd></div>
+            <div><dt>Modeled upfront investment</dt><dd>{formatMoney(analysis.initialCostRm)}</dd></div>
             <div><dt>Gross savings at year {horizon}</dt><dd>{formatMoney(endpoint.grossSavingsRm)}</dd></div>
             <div><dt>Net cash flow at year {horizon}</dt><dd>{formatMoney(endpoint.netCashFlowRm)}</dd></div>
           </dl>
@@ -72,7 +76,7 @@ export default function PaybackProjection({ analysis }: { analysis: SolarAnalysi
       ) : <>
         <p className="analysis-chart-empty">Year-by-year cash flow is unavailable for this analysis.</p>
         <dl className="projection-values">
-          <div><dt>Initial installation cost</dt><dd>{formatMoney(analysis.initialCostRm)}</dd></div>
+          <div><dt>Modeled upfront investment</dt><dd>{formatMoney(analysis.initialCostRm)}</dd></div>
         </dl>
       </>}
       <p className="projection-payback">
@@ -80,6 +84,18 @@ export default function PaybackProjection({ analysis }: { analysis: SolarAnalysi
           ? 'Estimated break-even in year ' + formatNumber(paybackYear) + (horizon !== undefined && paybackYear > horizon ? ', beyond this chart horizon.' : '.')
           : analysis.payback.status === 'not-reached' ? formatPayback(analysis.payback) : 'Break-even estimate unavailable.'}
       </p>
+      {analysis.source === 'engine' && (
+        <div className="projection-finance">
+          <h3>{analysis.modeledYears ? 'Full ' + analysis.modeledYears + '-year financial analysis' : 'Full financial analysis'}</h3>
+          <dl className="projection-values">
+            <div><dt>Net present value</dt><dd>{formatMoney(analysis.npvRm ?? null)}</dd></div>
+            <div><dt>Internal rate of return</dt><dd>{analysis.irrPct != null && Number.isFinite(analysis.irrPct) ? formatNumber(analysis.irrPct) + '%' : 'Unavailable'}</dd></div>
+            <div><dt>Discounted payback</dt><dd>{discountedLabel}</dd></div>
+          </dl>
+          <p>At the quoted price per kWp, the tested system size with the highest modeled net present value is {analysis.bestSizeKwp != null
+            ? <strong>{formatNumber(analysis.bestSizeKwp)} kWp</strong> : 'unavailable'}. The size comparison uses the middle household usage scenario.</p>
+        </div>
+      )}
       <div className="projection-limits">
         {analysis.limitations.length > 0 ? analysis.limitations.map((text, index) => <p key={index}>{text}</p>)
           : <p>Coverage of maintenance, degradation, financing and tariff changes has not been supplied.</p>}

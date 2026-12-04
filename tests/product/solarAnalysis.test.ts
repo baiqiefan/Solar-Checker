@@ -107,7 +107,8 @@ describe('shared SimResult adapter', () => {
     expect(adaptSimResult(result).payback.status).toBe('unavailable')
     result.unverifiedConstants = [{ id: 'test', label: 'Test constant', source: 'Pending' }]
     expect(adaptSimResult(result, { modeledYears: 25 }).payback.status).toBe('unavailable')
-    result.unverifiedConstants = []
+    result.scenarios.mid.months[0].billAfterRm = 140
+    result.scenarios.mid.months[0].savingsRm = 180
     expect(adaptSimResult(result, { modeledYears: 25 }).payback.status).toBe('not-reached')
   })
 

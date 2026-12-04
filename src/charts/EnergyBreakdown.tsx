@@ -1,5 +1,6 @@
 import { ArrowDownLeft, ArrowUpRight, House, Sun } from 'lucide-react'
 import { DEMO_LABEL, formatNumber, type SolarAnalysis } from '../lib/solarAnalysis'
+import { solarShares } from '../lib/energyDisplay'
 import './analysisCharts.css'
 
 function kwh(value: number | null) {
@@ -8,11 +9,9 @@ function kwh(value: number | null) {
 
 export default function EnergyBreakdown({ analysis }: { analysis: SolarAnalysis }) {
   const { generationKwh, selfConsumedKwh, exportedKwh, importedKwh } = analysis.energy
-  const complete = generationKwh !== null && selfConsumedKwh !== null && exportedKwh !== null
-    && [generationKwh, selfConsumedKwh, exportedKwh].every(value => Number.isFinite(value) && value >= 0)
-  const unbalanced = complete && Math.abs(generationKwh - (selfConsumedKwh + exportedKwh)) >
-    Number.EPSILON * 8 * Math.max(1, generationKwh, selfConsumedKwh + exportedKwh)
-  const showSplit = complete && !unbalanced && generationKwh > 0
+  const split = solarShares(analysis.energy)
+  const unbalanced = split === 'unbalanced'
+  const shares = split && !unbalanced ? split : null
   const flows = [
     { title: 'Used at home', meaning: 'Solar electricity used directly by your household.', value: unbalanced ? null : selfConsumedKwh, Icon: House },
     { title: 'Exported to the grid', meaning: 'Extra solar electricity sent to the grid.', value: unbalanced ? null : exportedKwh, Icon: ArrowUpRight },
@@ -29,11 +28,12 @@ export default function EnergyBreakdown({ analysis }: { analysis: SolarAnalysis 
         <span><Sun size={18} aria-hidden="true" />Total solar generation</span>
         <strong>{kwh(generationKwh)}</strong>
       </div>
-      {showSplit && (
+      {shares && <>
         <div className="energy-split" aria-hidden="true">
-          <span style={{ flexGrow: selfConsumedKwh }} /><span style={{ flexGrow: exportedKwh }} />
+          <span style={{ flexGrow: shares.homePct }} /><span style={{ flexGrow: shares.exportPct }} />
         </div>
-      )}
+        <p className="energy-shares">{shares.homePct}% used at home · {shares.exportPct}% exported</p>
+      </>}
       {unbalanced && <p className="analysis-chart-empty">The reported generation and destinations do not balance. The solar split is unavailable.</p>}
       <dl className="energy-flows">
         {flows.map(({ title, meaning, value, Icon }) => (

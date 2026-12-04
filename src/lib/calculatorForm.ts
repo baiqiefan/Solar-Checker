@@ -1,5 +1,14 @@
-// Editable UI values preserve partial entries. Dev A and Dev B will review the engine contract separately.
+// Editable strings preserve partial entries and the units shown on the form.
 export interface CalculatorFormValues {
+  latitude: string
+  longitude: string
+  tiltDeg: string
+  azimuthDeg: string
+  phase: '' | 'single' | 'three'
+  inverterKwac: string
+  airconNightHours: string
+  includeRebate: '' | 'yes' | 'no'
+  monthlyKwh: string[]
   location: string
   monthlyBillMyr: string
   monthlyUsageKwh: string
@@ -10,8 +19,11 @@ export interface CalculatorFormValues {
   claimedPaybackYears: string
 }
 
+export const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+
 export const emptyCalculatorForm: CalculatorFormValues = {
-  location: '',
+  location: '', latitude: '', longitude: '', tiltDeg: '', azimuthDeg: '', phase: '', inverterKwac: '',
+  airconNightHours: '', includeRebate: '', monthlyKwh: months.map(() => ''),
   monthlyBillMyr: '',
   monthlyUsageKwh: '',
   daytimeUsage: '',
@@ -27,12 +39,13 @@ export const locations = [
 ]
 
 export const usageOptions = [
-  { value: 'low', title: 'Low', description: 'Usually nobody is home during the day.' },
-  { value: 'medium', title: 'Medium', description: 'Some appliances are used during the day.' },
-  { value: 'high', title: 'High', description: 'Someone is usually home and appliances run throughout the day.' },
+  { value: 'low', title: 'Out on weekdays', description: 'The household is usually out during weekday working hours.' },
+  { value: 'medium', title: 'Work from home', description: 'Someone works from home during the week.' },
+  { value: 'high', title: 'Home throughout the day', description: 'Someone is usually at home every day.' },
 ] as const
 
-export type FormErrors = Partial<Record<keyof CalculatorFormValues, string>>
+type StringField = Exclude<keyof CalculatorFormValues, 'monthlyKwh'>
+export type FormErrors = Partial<Record<StringField | `month${number}`, string>>
 
 function amountError(value: string, required: boolean, allowZero: boolean): string | undefined {
   const text = value.trim()
@@ -49,22 +62,43 @@ function amountError(value: string, required: boolean, allowZero: boolean): stri
 export function validateCalculatorStep(step: number, values: CalculatorFormValues): FormErrors {
   const errors: FormErrors = {}
 
-  function checkAmount(key: keyof CalculatorFormValues, required: boolean, allowZero: boolean) {
+  function checkAmount(key: StringField, required: boolean, allowZero: boolean) {
     const message = amountError(values[key], required, allowZero)
     if (message) errors[key] = message
   }
 
+  function checkRange(key: StringField, min: number, max: number, exclusiveMax = false) {
+    checkAmount(key, true, true)
+    if (errors[key]) return
+    const n = Number(values[key].replaceAll(',', ''))
+    if (n < min || (exclusiveMax ? n >= max : n > max)) {
+      errors[key] = exclusiveMax ? 'Enter a value from ' + min + ' to below ' + max + '.' : 'Enter a value from ' + min + ' to ' + max + '.'
+    }
+  }
+
   if (step === 1) {
     if (!locations.includes(values.location)) errors.location = 'Choose your state or federal territory.'
-    checkAmount('monthlyBillMyr', true, true)
-    checkAmount('monthlyUsageKwh', false, true)
+    else if (['Sabah', 'Sarawak', 'Labuan'].includes(values.location)) errors.location = 'This model covers Peninsular Malaysia. You can still check a quotation manually.'
+    checkRange('latitude', 0.5, 7.6)
+    checkRange('longitude', 99.5, 106)
+    checkAmount('monthlyBillMyr', false, true)
+    for (let i = 0; i < months.length; i++) {
+      const issue = amountError(values.monthlyKwh?.[i] ?? '', true, true)
+      if (issue) errors[`month${i}`] = 'Enter kWh used in ' + months[i] + '.'
+    }
   } else if (step === 2) {
+    if (!['single', 'three'].includes(values.phase)) errors.phase = 'Choose the electricity supply phase.'
+    checkRange('airconNightHours', 0, 12)
     if (!usageOptions.some(({ value }) => value === values.daytimeUsage)) {
       errors.daytimeUsage = 'Choose the option that best describes your household.'
     }
   } else if (step === 3) {
     checkAmount('quotedSystemSizeKwp', true, false)
     checkAmount('quotedPriceMyr', true, false)
+    checkAmount('inverterKwac', false, false)
+    checkRange('tiltDeg', 0, 90)
+    checkRange('azimuthDeg', 0, 360, true)
+    if (!['yes', 'no'].includes(values.includeRebate)) errors.includeRebate = 'Choose how to model the rebate.'
     checkAmount('claimedMonthlySavingsMyr', false, true)
     checkAmount('claimedPaybackYears', false, false)
   }

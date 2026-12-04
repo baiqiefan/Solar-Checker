@@ -10,7 +10,7 @@ export interface CalculatorSession {
 }
 
 export function createCalculatorSession(): CalculatorSession {
-  return { values: { ...emptyCalculatorForm }, step: 1, submitted: false }
+  return { values: { ...emptyCalculatorForm, monthlyKwh: [...emptyCalculatorForm.monthlyKwh] }, step: 1, submitted: false }
 }
 
 export function readCalculatorSession(): CalculatorSession {
@@ -26,16 +26,20 @@ export function restoreCalculatorSession(raw: unknown): CalculatorSession {
   try {
     const stored = raw as { values?: Record<string, unknown>; step: number; submitted: boolean } | null
     if (!stored?.values) return initial
-    const values = { ...emptyCalculatorForm }
+    const values = initial.values
+    const source = stored.values
     for (const key of Object.keys(values) as (keyof CalculatorFormValues)[]) {
-      const value = stored.values[key]
-      if (typeof value !== 'string') return initial
-      if (key === 'daytimeUsage') {
-        if (!['', 'low', 'medium', 'high'].includes(value)) return initial
-        values.daytimeUsage = value as CalculatorFormValues['daytimeUsage']
-      } else {
-        values[key] = value
-      }
+      const value = source[key]
+      if (key === 'monthlyKwh') {
+        if (Array.isArray(value) && value.length === 12) values.monthlyKwh = value.map(v => typeof v === 'string' ? v : '')
+      } else if (key === 'daytimeUsage') {
+        // Older low/medium/high answers used different descriptions.
+        if (Array.isArray(source.monthlyKwh) && (value === 'low' || value === 'medium' || value === 'high')) values[key] = value
+      } else if (key === 'phase') {
+        if (value === 'single' || value === 'three') values[key] = value
+      } else if (key === 'includeRebate') {
+        if (value === 'yes' || value === 'no') values[key] = value
+      } else if (typeof value === 'string') values[key] = value
     }
     const firstInvalid = [1, 2, 3].find(step => Object.keys(validateCalculatorStep(step, values)).length > 0)
     const step = Number.isInteger(stored.step) ? Math.max(1, Math.min(stored.step, firstInvalid ?? 4)) : 1

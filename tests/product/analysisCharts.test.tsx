@@ -50,6 +50,25 @@ describe('financial and energy charts', () => {
     expect(renderToStaticMarkup(<PaybackProjection analysis={noPayback} />)).toContain('No payback within the modeled period')
   })
 
+  it('renders full-horizon engine returns with missing IRR and unrecovered discounted payback', () => {
+    const analysis: SolarAnalysis = { ...demo, source: 'engine', modeledYears: 25, npvRm: -1200, irrPct: null, discountedPaybackYears: null }
+    const html = renderToStaticMarkup(<PaybackProjection analysis={analysis} />)
+    expect(html).toContain('Full 25-year financial analysis')
+    expect(html).toContain('Net present value</dt><dd>RM -1,200')
+    expect(html).toContain('Internal rate of return</dt><dd>Unavailable')
+    expect(html).toContain('Discounted payback</dt><dd>No payback within the modeled period')
+  })
+
+  it('keeps complementary solar shares visible for independent hourly sums and excludes imports', () => {
+    const energy = { generationKwh: 9999.99999999, selfConsumedKwh: 5750.25, exportedKwh: 4249.75, importedKwh: 851 }
+    const html = renderToStaticMarkup(<EnergyBreakdown analysis={{ ...demo, source: 'engine', energy }} />)
+    expect(html).toContain('58% used at home · 42% exported')
+    expect(html).toContain('851 kWh')
+    expect(html).not.toContain('solar split is unavailable')
+    const zero = renderToStaticMarkup(<EnergyBreakdown analysis={{ ...demo, energy: { ...energy, generationKwh: 0, selfConsumedKwh: 0, exportedKwh: 0 } }} />)
+    expect(zero).not.toContain('% exported')
+  })
+
   it('shows grid imports separately even when the solar split is unavailable', () => {
     const analysis: SolarAnalysis = { ...demo, energy: { generationKwh: null, selfConsumedKwh: 0, exportedKwh: null, importedKwh: 375 } }
     const html = renderToStaticMarkup(<EnergyBreakdown analysis={analysis} />)

@@ -3,7 +3,7 @@ import { Calculator, ChartNoAxesColumnIncreasing, FileCheck2, Leaf, ReceiptText,
 const steps = [
   { icon: ReceiptText, title: 'Start with your bill', body: 'Find the monthly amount on a recent TNB bill. If you have it, add your electricity use in kWh too.' },
   { icon: FileCheck2, title: 'Add your solar quote', body: 'Enter the quoted system size and installation price, along with any savings your installer has promised.' },
-  { icon: ChartNoAxesColumnIncreasing, title: 'Explore the results', body: 'See how to compare a bill before and after solar and read a payback estimate. The current preview uses demo figures.' },
+  { icon: ChartNoAxesColumnIncreasing, title: 'Explore the results', body: 'Compare modeled bills, expected savings and payback using your household’s electricity use and local solar data.' },
 ]
 
 export default function HomePage() {

@@ -14,7 +14,7 @@ export default function BillComparisonChart({ analysis }: { analysis: SolarAnaly
     <figure className="analysis-panel analysis-chart" aria-labelledby="bill-comparison-heading">
       <figcaption>
         <h2 id="bill-comparison-heading">Monthly electricity bill</h2>
-        <p>Compare the monthly bill before and after solar, in RM.</p>
+        <p>Average monthly amounts across the 12 modeled billing periods in year one, in RM.</p>
       </figcaption>
       {available.length > 0 ? (
         <div className="bill-plot">

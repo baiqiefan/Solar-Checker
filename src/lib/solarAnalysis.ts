@@ -1,5 +1,6 @@
 import type { CalculatorFormValues } from './calculatorForm'
-import type { MonthRow, SimResult } from './types'
+import type { AnalysisOptions } from './analysisStatus'
+import type { Flag, MonthRow, QuoteClaims, SimResult } from './types'
 
 export const DEMO_LABEL = 'Demo Data — Illustrative Results Only'
 
@@ -23,6 +24,9 @@ export interface SolarAnalysis {
   monthlyBillAfterRm: number | null
   billReductionPct: number | null
   initialCostRm: number | null
+  npvRm?: number | null
+  irrPct?: number | null
+  discountedPaybackYears?: number | null
   payback: Payback
   modeledYears: number | null
   projection: ProjectionPoint[]
@@ -36,10 +40,13 @@ export interface SolarAnalysis {
   sources: string[]
   limitations: string[]
   effectiveDates: string[]
+  flags?: Flag[]
+  assessedClaims?: QuoteClaims
+  bestSizeKwp?: number | null
   warnings: string[]
 }
 
-export type AnalysisProvider = (values: CalculatorFormValues) => Promise<SolarAnalysis | null>
+export type AnalysisProvider = (values: CalculatorFormValues, options?: AnalysisOptions) => Promise<SolarAnalysis | null>
 
 /** Optional data accompanying a SimResult; supplied by the calculation provider. */
 export interface AnalysisSupplement {
@@ -143,7 +150,14 @@ export function adaptSimResult(result: SimResult, supplement: AnalysisSupplement
     // The shared quote price is before rebates. A net installation cost must come from the engine.
     initialCostRm: supplement.initialCostRm !== undefined ? nonnegative(supplement.initialCostRm)
       : result.input.includeRebate ? null : nonnegative(result.input.systemPriceRm),
-    payback: readPayback(scenario.simplePaybackYears, horizon, annual !== null && !result.unverifiedConstants.length),
+    flags: result.flags,
+    assessedClaims: result.input.quoteClaims,
+    bestSizeKwp: nonnegative(result.bestSizeKwp),
+    npvRm: finite(scenario.npvRm),
+    irrPct: finite(scenario.irrPct),
+    discountedPaybackYears: nonnegative(scenario.discountedPaybackYears),
+    payback: readPayback(scenario.simplePaybackYears, horizon, annual !== null && savings !== null
+      && (!projection.length || (validTimeline && projection.length === (horizon ?? 0) + 1 && projection.every(row => row.netCashFlowRm !== null)))),
     modeledYears: horizon,
     projection: validTimeline ? projection : [],
     energy: { generationKwh: generation, selfConsumedKwh: used, exportedKwh: exported, importedKwh: annualTotal(scenario.months, 'importedKwh') },

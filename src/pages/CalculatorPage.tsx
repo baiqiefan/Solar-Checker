@@ -8,10 +8,10 @@ import type { CalculatorFormValues, FormErrors } from '../lib/calculatorForm'
 import './calculator.css'
 
 const stages = [
-  { name: 'Household information', short: 'Household', detail: 'Start with a recent monthly electricity bill for the home you want to assess.' },
+  { name: 'Household information', short: 'Household', detail: 'Have your last 12 monthly kWh readings ready for the Peninsular Malaysian home you want to assess.' },
   { name: 'Electricity usage', short: 'Usage', detail: 'Choose the description that comes closest to a typical day in your home.' },
-  { name: 'Solar quotation', short: 'Quotation', detail: 'Copy the system size and total price from your installer’s quotation.' },
-  { name: 'Review your answers', short: 'Review', detail: 'Check the details below. You can edit any section before opening the illustrative results.' },
+  { name: 'Solar quotation', short: 'Quotation', detail: 'Use the proposed solar-only system and its price before rebates. Battery operation is outside this model.' },
+  { name: 'Review your answers', short: 'Review', detail: 'Check the details below. You can edit any section before calculating the estimate.' },
 ]
 
 interface CalculatorPageProps {
@@ -24,6 +24,7 @@ interface CalculatorPageProps {
 }
 
 export default function CalculatorPage({ values, onChange, step, onStepChange, onCalculate, fromQuote = false }: CalculatorPageProps) {
+  const [submitting, setSubmitting] = useState(false)
   const [editing, setEditing] = useState(false)
   const [validatedStep, setValidatedStep] = useState<number | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
@@ -53,6 +54,7 @@ export default function CalculatorPage({ values, onChange, step, onStepChange, o
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (submitting) return
     // Check all sections again on submission, including data restored by a parent.
     const toValidate = step === 4 ? [1, 2, 3] : [step]
     for (const candidate of toValidate) {
@@ -64,6 +66,7 @@ export default function CalculatorPage({ values, onChange, step, onStepChange, o
     }
 
     if (step === 4) {
+      setSubmitting(true)
       onCalculate()
     } else {
       goTo(editing ? 4 : step + 1)
@@ -111,7 +114,7 @@ export default function CalculatorPage({ values, onChange, step, onStepChange, o
                 <ChevronLeft size={17} aria-hidden="true" /> Back
               </button>
             )}
-            <button type="submit" className="button button-primary">
+            <button type="submit" disabled={submitting} className="button button-primary">
               {step === 4 ? (fromQuote ? 'Use these details for my quote' : 'Calculate My Solar Savings') : editing ? 'Save and review' : 'Next'}
             </button>
           </div>
