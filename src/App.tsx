@@ -9,6 +9,7 @@ import { createCalculatorSession, readCalculatorSession, saveCalculatorSession, 
 import { calculatorForQuote, hasQuoteDraft, newQuoteSession, quoteEstimate, quoteMatch, readQuoteSession, reuseCalculator, saveQuoteSession } from './lib/quoteSession'
 import { quoteNumber, validateQuote } from './lib/quoteForm'
 
+const DocumentImport = lazy(() => import('./components/DocumentImport'))
 const ResultsPage = lazy(() => import('./pages/ResultsPage'))
 const QuoteReportPage = lazy(() => import('./pages/QuoteReportPage'))
 
@@ -80,7 +81,26 @@ export default function App() {
   }
 
   let page
-  if (route === '#calculator' || route === '#quote-calculator' || (route === '#results' && !session.submitted)) {
+  if (route === '#quote-import' || route === '#bill-import' || route === '#quote-bill-import') {
+    const linked = route === '#quote-bill-import' && !!quote.calculatorDraft
+    const backToCalculator = () => { window.location.hash = linked ? 'quote-calculator' : 'calculator' }
+    page = <main className="wrap quotation-workflow quotation-entry" key={route}>
+      <h1 className="import-page-heading">Read a document</h1>
+      {route === '#quote-import' ? <DocumentImport type="quote" current={quote.values}
+        onConfirm={patch => {
+          setQuote(current => ({ ...current, values: { ...current.values, ...patch },
+            generated: false, household: null, calculatorDraft: null }))
+          window.location.hash = 'quote-entry'
+        }} onManual={() => { window.location.hash = 'quote-entry' }} />
+      : <DocumentImport type="bill" current={(linked ? quote.calculatorDraft! : session).values}
+        onConfirm={patch => {
+          const apply = (current: CalculatorSession) => ({ values: { ...current.values, ...patch }, step: 1, submitted: false })
+          if (linked) setQuote(current => current.calculatorDraft ? { ...current, calculatorDraft: apply(current.calculatorDraft) } : current)
+          else setSession(apply)
+          backToCalculator()
+        }} onManual={backToCalculator} />}
+    </main>
+  } else if (route === '#calculator' || route === '#quote-calculator' || (route === '#results' && !session.submitted)) {
     const fromQuote = inQuoteCalculator
     page = <>
       {fromQuote && <div className="wrap quotation-return"><a href={quote.generated ? '#quote-report' : '#quote-entry'}>Back to quotation</a></div>}
@@ -130,7 +150,7 @@ export default function App() {
       }}>Skip to content</a>
       <SiteHeader key={route} route={route} />
       <div id="page-content" tabIndex={-1}>
-        <Suspense fallback={<main className="wrap route-loading" role="status">Opening report…</main>}>{page}</Suspense>
+        <Suspense fallback={<main className="wrap route-loading" role="status">Opening page…</main>}>{page}</Suspense>
       </div>
       <footer className="site-footer"><div className="wrap">
         <span>Solar-Checker</span><span>Household solar planning for Malaysia</span>

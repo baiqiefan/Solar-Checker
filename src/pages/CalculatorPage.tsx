@@ -82,6 +82,8 @@ export default function CalculatorPage({ values, onChange, step, onStepChange, o
         <h1>Solar Calculator</h1>
         <p>Review your electricity use and solar quotation in four steps.</p>
       </div>
+      {step === 1 && <p className="calc-import-link"><a className="button button-secondary"
+        href={fromQuote ? '#quote-bill-import' : '#bill-import'}>Read a TNB bill PDF</a></p>}
       <div className="calc-layout">
         <aside className="calc-progress" aria-label="Calculator progress">
           <div className="calc-progress-title"><ClipboardList size={18} aria-hidden="true" /> Your progress</div>
