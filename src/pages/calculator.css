@@ -2,6 +2,8 @@
   padding-block: clamp(2.5rem, 6vw, 5rem);
 }
 .calc-intro { margin-bottom: 2rem; }
+.calc-import-link { margin: -1rem 0 1.5rem; }
+.import-page-heading { font-size: clamp(1.8rem, 3vw, 2.5rem); font-weight: 650; margin-bottom: 1.3rem; }
 .calc-intro h1 {
   margin: 0 0 .55rem;
   color: var(--forest);

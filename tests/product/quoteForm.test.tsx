@@ -50,10 +50,9 @@ describe('manual quotation entry', () => {
     expect(renderToStaticMarkup(<QuoteForm values={{ ...minimal, batteryIncluded: 'no' }} onChange={() => {}} onSubmit={() => {}} />)).not.toContain('name="batteryKwh"')
   })
 
-  it('marks PDF and image extraction unavailable and disables file selection', () => {
+  it('links the PDF reader separately from manual quotation entry', () => {
     const html = renderToStaticMarkup(<QuoteUpload />)
-    expect(html).toContain('Phase 6')
-    expect(html).toContain('application/pdf,image/*')
-    expect(html).toMatch(/<input[^>]*type="file"[^>]*disabled/)
+    expect(html).toContain('href="#quote-import"')
+    expect(html).toContain('text PDF')
   })
 })

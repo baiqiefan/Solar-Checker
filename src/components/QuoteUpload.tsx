@@ -7,10 +7,9 @@ export default function QuoteUpload() {
       <span className="quote-file-icon"><FileUp aria-hidden="true" size={25} /></span>
       <div>
         <h2 id="quote-upload-title">Upload your solar quotation</h2>
-        <p id="quote-upload-status">PDF and image extraction is planned for Phase 6. Use manual entry to review a quotation today.</p>
+        <p id="quote-upload-status">Import a text PDF. Review the information ILMU finds before adding it to your quotation.</p>
       </div>
-      <label className="quote-file-disabled" htmlFor="quote-file">Document upload unavailable</label>
-      <input type="file" id="quote-file" disabled accept="application/pdf,image/*" aria-describedby="quote-upload-status" hidden />
+      <a className="button button-secondary" href="#quote-import" aria-describedby="quote-upload-status">Read a quotation PDF</a>
     </section>
   )
 }
