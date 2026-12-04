@@ -80,16 +80,15 @@ function paybackFlag({ input, scenarios: { high } }: FlagContext): Flag | undefi
 
 function sizeFlag({ input, scenarios: { mid }, sizeSweep, bestSizeKwp }: FlagContext): Flag | undefined {
   if (bestSizeKwp === null || input.systemKwp < bestSizeKwp + SIZE_MARGIN_KWP || mid.npvRm === null) return
-  const bestNpv = sizeSweep.find(point => point.kwp === bestSizeKwp)?.npvRm
-  if (bestNpv == null || bestNpv <= mid.npvRm) return
-  const comparison = bestNpv < 0
-    ? `Even the best result is ${rm(bestNpv)}. In today's money, no tested size pays for itself at this price per kWp.`
-    : `At the same price per kWp, ${bestSizeKwp} kWp gives ${rm(bestNpv)}.`
+  const best = sizeSweep.find(point => point.kwp === bestSizeKwp)
+  if (best?.npvRm == null || best.npvRm <= mid.npvRm) return
+  const comparison = `Using your quote, we estimate a ${best.kwp} kWp system would cost ${rm(best.priceRm)}, giving ${rm(best.npvRm)} after costs.`
+  const payback = best.npvRm < 0 ? " At these estimated prices, no tested size pays for itself in today's money." : ''
   return {
     id: 'system_larger_than_optimal', severity: mid.npvRm < 0 ? 'critical' : 'warning',
     title: 'Lower return from the larger system',
-    explanation: `For the quoted ${input.systemKwp} kWp system, our middle estimate of savings minus costs in today's money is ${rm(mid.npvRm)}. ${comparison}`,
-    questionForInstaller: bestNpv < 0 ? 'At what price would my expected savings cover the cost?'
+    explanation: `For the quoted ${input.systemKwp} kWp system, our middle estimate of savings minus costs in today's money is ${rm(mid.npvRm)}. ${comparison}${payback}`,
+    questionForInstaller: best.npvRm < 0 ? 'At what price would my expected savings cover the cost?'
       : `What would you charge for a ${bestSizeKwp} kWp system?`,
   }
 }

@@ -20,6 +20,7 @@ describe('runEngine', () => {
     const { result } = base
     expect(result.isMock).toBe(false)
     expect(result.sizeSweep).toHaveLength(9)
+    expect(result.bestSizeKwp).toBe(3)
     for (const s of Object.values(result.scenarios)) {
       expect(s.months).toHaveLength(12)
       for (const v of [s.year1SavingsRm, s.simplePaybackYears, s.discountedPaybackYears, s.npvRm, s.irrPct]) {
@@ -100,7 +101,7 @@ describe('runEngine', () => {
     const modest = { annualYieldKwh: 2700, monthlySavingsRm: 110, paybackYears: 6, exportValueAssumedRmPerKwh: 0.12 }
     expect(runEngine({ ...small, quoteClaims: modest }, solar).result.flags).toEqual([])
 
-    // 10 kWp on a home that needs 2 kWp, every claim optimistic, rebate taken off the price.
+    // Oversized quote, every claim optimistic, rebate taken off the price.
     const pushy = runEngine(
       {
         ...input, systemKwp: 10, systemPriceRm: 40000, phase: 'three', includeRebate: true,

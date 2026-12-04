@@ -3,6 +3,7 @@ import { atap } from '../atap/constants.js'
 import { req } from '../constant.js'
 import { inverterKwac } from '../simulate.js'
 import { financeForSystem, inverterPriceMonth, inverterPriceSource, largestListedKwac } from './inverter.js'
+import { packagePriceSource } from './packagePrices.js'
 import { rebateRm } from './rebate.js'
 
 export function financeAssumptions(input: SimInput): Assumption[] {
@@ -28,11 +29,13 @@ export function financeAssumptions(input: SimInput): Assumption[] {
       unit: '', source: 'Project finance model' },
     { id: 'finance.exportCredit', label: 'Export credit ends after this year. Later savings come from solar used at home.',
       value: term, unit: 'years', source: atap.contractYears.source },
-    { id: 'finance.sweepPrice', label: 'Price for each size in the sweep',
-      value: 'The quoted price per kWp stays constant. Other panel sizes use 1 kW of inverter capacity per kWp. ' +
-        (estimated ? `Each inverter uses the price for the next size that fits. Above ${largestListedKwac} kW the price is scaled up in proportion to size.`
+    { id: 'finance.sweepPrice', label: 'How we price other system sizes',
+      value: 'We use one seller’s package prices to estimate a fixed cost plus a cost per kWp, then adjust both to match your quote. ' +
+        'Below 5.58 kWp or above 14.88 kWp, we extend that estimate beyond the seller’s list, so prices are less certain. ' +
+        'Other sizes use 1 kW of inverter capacity per kWp. ' +
+        (estimated ? `Each inverter replacement uses the price for the next size that fits. Above ${largestListedKwac} kW the price is scaled up in proportion to size.`
           : 'Every size uses the replacement cost you entered.'),
-      unit: '', source: 'Project size comparison model' },
+      unit: '', source: packagePriceSource },
     { id: 'finance.applicationFee', label: 'Application fee excluded from the calculation',
       value: req(atap.applicationFees, 'atap.applicationFees'), unit: atap.applicationFees.unit, source: atap.applicationFees.source },
   ]

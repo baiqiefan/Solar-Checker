@@ -26,7 +26,7 @@ function context(quoteClaims?: QuoteClaims): FlagContext {
 }
 
 const point = (kwp: number, npvRm: number | null): SizeSweepPoint =>
-  ({ kwp, npvRm, priceRm: kwp * 5000, simplePaybackYears: null, year1SavingsRm: null })
+  ({ kwp, npvRm, priceRm: 4000 + kwp * 4000, simplePaybackYears: null, year1SavingsRm: null })
 
 describe('quote warnings', () => {
   it.each([undefined, null, NaN, Infinity, -Infinity, -1])('ignores unusable claims (%s)', value => {
@@ -112,7 +112,8 @@ describe('quote warnings', () => {
     ctx.input.systemKwp = 3.99
     expect(quoteFlags(ctx)).toEqual([])
     ctx.input.systemKwp = 4
-    expect(quoteFlags(ctx)[0]).toMatchObject({ id: 'system_larger_than_optimal', severity: 'warning' })
+    expect(quoteFlags(ctx)[0]).toMatchObject({ id: 'system_larger_than_optimal', severity: 'warning',
+      explanation: expect.stringMatching(/using your quote.*estimate.*3 kWp.*cost RM16,000.*RM1,000\.01/i) })
     for (const bestNpv of [1000, 999.99, null]) {
       ctx.sizeSweep = [point(3, bestNpv)]
       expect(quoteFlags(ctx)).toEqual([])
@@ -139,7 +140,8 @@ describe('quote warnings', () => {
     ctx.sizeSweep = [point(3, -0.01)]
     const [flag] = quoteFlags(ctx)
     expect(flag.explanation).toContain('-RM0.02')
-    expect(flag.explanation).toMatch(/no tested size pays for itself at this price/i)
+    expect(flag.explanation).toMatch(/using your quote.*estimate.*3 kWp.*cost RM16,000.*-RM0\.01/i)
+    expect(flag.explanation).toMatch(/at these estimated prices, no tested size pays for itself in today's money/i)
     expect(flag.questionForInstaller).not.toContain('3 kWp')
   })
 
