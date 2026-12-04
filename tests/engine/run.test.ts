@@ -20,6 +20,7 @@ describe('runEngine', () => {
     const { result } = base
     expect(result.isMock).toBe(false)
     expect(result.sizeSweep).toHaveLength(9)
+    expect(result.bestSizeKwp).toBe(3)
     for (const s of Object.values(result.scenarios)) {
       expect(s.months).toHaveLength(12)
       for (const v of [s.year1SavingsRm, s.simplePaybackYears, s.discountedPaybackYears, s.npvRm, s.irrPct]) {
@@ -44,7 +45,8 @@ describe('runEngine', () => {
     expect(initialCostRm).toBe(20000)
     expect(projection[0]).toEqual({ year: 0, grossSavingsRm: 0, netCashFlowRm: -20000 })
     expect(projection[1].grossSavingsRm).toBeCloseTo(base.result.scenarios.mid.year1SavingsRm!, 8)
-    for (const p of projection) expect(p.netCashFlowRm).toBeCloseTo(p.grossSavingsRm! - 20000, 6)
+    for (const p of projection) expect(p.netCashFlowRm).toBeCloseTo(p.grossSavingsRm! - 20000 - (p.year >= 12 ? 4800 : 0), 6)
+    expect(base.supplement.limitations[0]).toMatch(/^One inverter replacement is included\..*estimated/)
     // The simple payback falls between the last negative and the first positive year.
     const years = base.result.scenarios.mid.simplePaybackYears!
     expect(projection[Math.floor(years)].netCashFlowRm!).toBeLessThan(0)
@@ -60,8 +62,28 @@ describe('runEngine', () => {
     const [p11, p12] = supplement.projection.slice(11, 13)
     const saved = p12.grossSavingsRm! - p11.grossSavingsRm!
     expect(p12.netCashFlowRm! - p11.netCashFlowRm!).toBeCloseTo(saved - 4000, 6)
-    expect(supplement.limitations.join(' ')).toMatch(/One inverter replacement is included/)
+    expect(supplement.limitations[0]).toMatch(/^One inverter replacement is included\..*entered.*RM4000/)
     expect(supplement.effectiveDates.join(' ')).toMatch(/SuRIA Home.*2026-12-31/)
+  })
+
+  it('matches the quoted inverter at the same panel size, including its rebate and replacement', () => {
+    const { result } = runEngine({ ...input, inverterKwac: 3, includeRebate: true,
+      finance: { horizonYears: 1, inverterReplacementYear: 1 } }, solar)
+    expect(result.sizeSweep.find(p => p.kwp === 5)).toMatchObject({
+      npvRm: result.scenarios.mid.npvRm, year1SavingsRm: result.scenarios.mid.year1SavingsRm,
+      simplePaybackYears: result.scenarios.mid.simplePaybackYears,
+    })
+  })
+
+  it.each([
+    [{ inverterReplacementYear: 1, inverterReplacementCostRm: 0 }, /^One inverter replacement is included\..*entered.*RM0/],
+    [{ inverterReplacementYear: 2 }, /after the years covered/],
+    [{ inverterReplacementYear: 2, inverterReplacementCostRm: 4000 }, /after the years covered/],
+  ] as const)('takes no money out for %j in a one-year projection', (finance, message) => {
+    const { supplement } = runEngine({ ...input, finance: { horizonYears: 1, ...finance } }, solar)
+    expect(supplement.limitations[0]).toMatch(message)
+    const year = supplement.projection[1]
+    expect(year.netCashFlowRm).toBeCloseTo(year.grossSavingsRm! - 20000, 6)
   })
 
   it('works with the dashboard adapter', () => {
@@ -79,7 +101,7 @@ describe('runEngine', () => {
     const modest = { annualYieldKwh: 2700, monthlySavingsRm: 110, paybackYears: 6, exportValueAssumedRmPerKwh: 0.12 }
     expect(runEngine({ ...small, quoteClaims: modest }, solar).result.flags).toEqual([])
 
-    // 10 kWp on a home that needs 2 kWp, every claim optimistic, rebate taken off the price.
+    // Oversized quote, every claim optimistic, rebate taken off the price.
     const pushy = runEngine(
       {
         ...input, systemKwp: 10, systemPriceRm: 40000, phase: 'three', includeRebate: true,

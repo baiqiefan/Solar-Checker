@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { SimInput } from '../../src/lib/types.js'
 import { financeAssumptions } from '../../src/engine/finance/assumptions.js'
 import { buildCashFlows, discountedPayback, irrPct, npv, projectSavings, simplePayback } from '../../src/engine/finance/cashflow.js'
+import { estimatedInverterCostRm } from '../../src/engine/finance/inverter.js'
 import { netCostRm, rebateRm } from '../../src/engine/finance/rebate.js'
 import { sizeSweep } from '../../src/engine/finance/sweep.js'
 import { simulateYear } from '../../src/engine/simulate.js'
@@ -9,6 +10,17 @@ import { simulateYear } from '../../src/engine/simulate.js'
 // RM100 a year with export credit for 10 years, then RM40.
 const savings = [...Array<number>(10).fill(100), ...Array<number>(15).fill(40)]
 const project = { yearlySavingsRm: savings, netCostRm: 150 }
+
+describe('installed inverter price', () => {
+  it.each([[0, 0], [0.1, 3400], [3, 3400], [3.01, 4800], [5, 4800], [5.01, 6400],
+    [8, 6400], [8.01, 7800], [10, 7800], [10.5, 8190], [15, 11700]])('%s kW costs RM%s', (kwac, cost) => {
+    expect(estimatedInverterCostRm(kwac)).toBe(cost)
+  })
+
+  it.each([-1, NaN, Infinity, -Infinity])('rejects %s kW', kwac => {
+    expect(() => estimatedInverterCostRm(kwac)).toThrow(/inverterKwac/)
+  })
+})
 
 describe('cash flows and returns', () => {
   it('applies price increases from year two and the replacement cost in its year', () => {
@@ -95,7 +107,7 @@ describe('cash flows and returns', () => {
 const home: SimInput = {
   lat: 3, lon: 101, tiltDeg: 10, azimuthDeg: 180, systemKwp: 2, inverterKwac: 0.1, phase: 'single',
   monthlyKwh: Array(12).fill(100), occupancy: 'home_all_day', airconNightHours: 0,
-  systemPriceRm: 1220, includeRebate: true, finance: { horizonYears: 1, discountRatePct: 0 },
+  systemPriceRm: 1120, includeRebate: true, finance: { horizonYears: 1, discountRatePct: 0 },
 }
 const solar = {
   weatherYear: 2023,
@@ -142,35 +154,51 @@ describe('monthly bills, rebate and size sweep', () => {
     expect(() => netCostRm({ price: 1, kwac: -1, includeRebate: false })).toThrow()
   })
 
-  it('prices each candidate and its inverter independently of the quoted inverter', () => {
+  it('scales prices to the quote and sizes each inverter independently of the quoted inverter', () => {
     const { points, bestSizeKwp } = sizeSweep(home, solar)
     expect(points.map(p => p.kwp)).toEqual([1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5])
-    // 1.5 x RM610 costs RM915. Less RM900 rebate, it costs RM15 and saves RM149.64.
-    expect(points[1]).toMatchObject({ priceRm: 915, year1SavingsRm: 149.64, npvRm: 134.64 })
-    expect(points[1].simplePaybackYears).toBeCloseTo(15 / 149.64)
-    expect(bestSizeKwp).toBe(1)
+    // At 1.5 kWp: 1120 × (8016.588 + 1516.1493 × 1.5) / (8016.588 + 1516.1493 × 2).
+    // RM1,043.1557 less RM900 rebate costs RM143.1557. One year's savings are RM149.64.
+    expect(points[1].priceRm).toBeCloseTo(1043.1557, 4)
+    expect(points[1].year1SavingsRm).toBe(149.64)
+    expect(points[1].npvRm).toBeCloseTo(6.4843, 4)
+    expect(points[1].simplePaybackYears).toBeCloseTo(143.1557 / 149.64, 6)
+    // The quoted 2 kWp keeps its price and its 0.1 kWac inverter, so it saves little; 2.5 kWp does best.
+    expect(points[2].priceRm).toBe(1120)
+    expect(points[2].year1SavingsRm).toBeLessThan(points[1].year1SavingsRm!)
+    expect(bestSizeKwp).toBe(2.5)
     const without = sizeSweep({ ...home, includeRebate: false }, solar)
-    expect(without.points[0].npvRm).toBeCloseTo(-460.36)
+    expect(without.points[0].npvRm).toBeCloseTo(149.64 - 966.3115, 4)
     expect(without.bestSizeKwp).toBe(1) // Highest NPV even when all lose money.
   })
 
   it('picks the smaller tied size and evaluates the three-phase limit', () => {
     // At 0.25 kWh/kWp per daylight hour, 1 kWp produces only 84 kWh in February.
     // 1.5 kWp produces 126 kWh, covers the daytime load and earns the full monthly credit.
-    // The RM600/kWp price is fully rebated through 5 kWp, so 1.5 to 5 kWp tie on NPV.
+    // From 1.5 to 5 kWp the rebate covers the estimated price, so these sizes tie on NPV.
     const dimmer = { ...solar, hourlyKwhPerKwp: solar.hourlyKwhPerKwp.map(v => v / 4) }
-    const { points, bestSizeKwp } = sizeSweep({ ...home, phase: 'three', systemPriceRm: 1200 }, dimmer)
+    const { points, bestSizeKwp } = sizeSweep({ ...home, phase: 'three', systemPriceRm: 900 }, dimmer)
     expect(points).toHaveLength(29)
     expect(points[28].kwp).toBe(15)
     expect(points[8].npvRm).toBe(points[1].npvRm)
     expect(bestSizeKwp).toBe(1.5)
   })
 
+  it('uses each inverter size for estimates and the same entered cost for every size', () => {
+    const finance = { ...home.finance, inverterReplacementYear: 1 }
+    const estimated = sizeSweep({ ...home, finance }, solar).points
+    const entered = sizeSweep({ ...home, finance: { ...finance, inverterReplacementCostRm: 125 } }, solar).points
+    for (const [i, point] of estimated.entries()) {
+      const cost = point.kwp <= 3 ? 3400 : 4800
+      expect(point.npvRm).toBeCloseTo(entered[i].npvRm! + 125 - cost, 8)
+    }
+  })
+
   it('keeps gross savings available when the import tier makes all NPVs unknown', () => {
-    const highLoad: SimInput = { ...home, monthlyKwh: Array(12).fill(1650), occupancy: 'out_weekdays', airconNightHours: 12 }
+    const highLoad: SimInput = { ...home, inverterKwac: 2, monthlyKwh: Array(12).fill(1650), occupancy: 'out_weekdays', airconNightHours: 12 }
     const noon = { ...solar, hourlyKwhPerKwp: solar.hourlyKwhPerKwp.map((_, h) => h % 24 === 12 ? 1 : 0) }
     // Only one hour of solar per day. Imports stay above 1,500 kWh and some weekday exports earn an unknown rate.
-    const year = simulateYear({ ...highLoad, inverterKwac: 2 }, noon, 'mid')
+    const year = simulateYear(highLoad, noon, 'mid')
     expect(year.year1SavingsRm).toBeNull()
     expect(year.year1SavingsNoCreditRm).toBeGreaterThan(0)
     const { points, bestSizeKwp } = sizeSweep(highLoad, noon)
@@ -184,7 +212,7 @@ describe('monthly bills, rebate and size sweep', () => {
 })
 
 describe('homeowner assumptions', () => {
-  it('reports defaults and identifies the cost left out', () => {
+  it('reports defaults and identifies the seller behind the estimate', () => {
     const rows = financeAssumptions({ ...home, finance: undefined, includeRebate: false })
     const values = Object.fromEntries(rows.map(row => [row.id, row.value]))
     expect(values).toMatchObject({
@@ -192,10 +220,26 @@ describe('homeowner assumptions', () => {
       'finance.discountRatePct': 4, 'finance.inverterReplacementYear': 12, 'finance.exportCredit': 10,
       'finance.applicationFee': 7.5,
     })
-    expect(values['finance.inverterReplacementCostRm']).toMatch(/left out/i)
+    const replacement = rows.find(row => row.id === 'finance.inverterReplacementCostRm')
+    expect(replacement).toMatchObject({ value: 3400, unit: 'RM' })
+    expect(replacement?.source).toMatch(/estimate.*one seller.*advertised.*October 2026.*https:\/\/trexon\.my/i)
     expect(values['finance.degradationModel']).toMatch(/worked out again/)
-    expect(values['finance.sweepPrice']).toMatch(/per kWp stays constant/)
+    expect(values['finance.sweepPrice']).toMatch(/fixed cost.*cost per kWp.*match your quote/)
+    expect(values['finance.sweepPrice']).toMatch(/below 5\.58 kWp.*above 14\.88 kWp.*less certain/i)
+    const source = rows.find(row => row.id === 'finance.sweepPrice')?.source
+    expect(source).toContain('October 2026')
+    expect(source).toContain('https://trexon.my/blog/how-much-does-solar-cost-malaysia-2026')
+    expect(source).toContain('https://trexon.my/pricing')
     expect(rows.some(row => row.id === 'finance.rebate')).toBe(false)
+  })
+
+  it('identifies a price scaled above the largest listed inverter', () => {
+    const rows = financeAssumptions({ ...home, inverterKwac: 12 })
+    expect(rows.find(row => row.id === 'finance.inverterReplacementCostRm')).toMatchObject({
+      label: expect.stringMatching(/scaled up from 10 kW/), value: 9360,
+    })
+    const entered = financeAssumptions({ ...home, inverterKwac: 12, finance: { inverterReplacementCostRm: 9000 } })
+    expect(entered.find(row => row.id === 'finance.inverterReplacementCostRm')?.label).not.toMatch(/scaled/)
   })
 
   it('reports entered settings and the contingent rebate based on AC capacity', () => {
@@ -205,6 +249,7 @@ describe('homeowner assumptions', () => {
     for (const [key, value] of Object.entries(finance)) {
       expect(rows.find(row => row.id === `finance.${key}`)).toMatchObject({ value, source: 'Entered finance assumption' })
     }
+    expect(rows.find(row => row.id === 'finance.sweepPrice')?.value).toMatch(/every size.*entered/i)
     // The quote states 0.1 kWac, so the estimate is RM60 even though the panels are 2 kWp.
     const rebate = rows.find(row => row.id === 'finance.rebate')
     expect(rebate?.value).toBe(60)

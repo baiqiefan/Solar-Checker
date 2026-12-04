@@ -17,11 +17,18 @@ return adaptSimResult(result, supplement)
 ```
 
 - `input` is a `SimInput` (src/lib/types.ts). `monthlyKwh` needs 12 values, January to December.
-- A first request for a location can take 8 to 35 seconds. Show a loading message.
+- A first request for a location can take up to 55 seconds including a retry. Show a loading message.
 - `runEngine` takes about a second. Run it once per form submission, not on every key press.
 - It throws a readable error for bad input, and for homes outside Peninsular Malaysia.
 - `null` means "cannot be worked out". Show it as unavailable, never as 0.
 - The service only accepts calls from https://baiqiefan.github.io. Use `vercel dev` locally.
+
+## Advertised demo package
+
+Use `demoInput` from `src/engine/demo/package.ts` with the same solar request and engine call above.
+The page must show `label` (“Advertised package, not a real quote”) and every entry in `guesses`.
+Show `sellerExample` beside the household figures, with `asOf` and links from `sources`.
+The seller assumes about 40% of solar power is used at home. The engine calculates its own share.
 
 ## One thing to check in the dashboard
 `adaptSimResult` shows "Unavailable" instead of "No payback" while any constant is pending.

@@ -8,6 +8,7 @@ import { unverifiedConstants } from './constant.js'
 import { financeAssumptions } from './finance/assumptions.js'
 import { buildCashFlows, discountedPayback, irrPct, npv, projectSavings, simplePayback } from './finance/cashflow.js'
 import { financeOptions } from './finance/options.js'
+import { financeForSystem } from './finance/inverter.js'
 import { netCostRm } from './finance/rebate.js'
 import { sizeSweep } from './finance/sweep.js'
 import { loadAssumptions } from './load/profile.js'
@@ -75,12 +76,11 @@ function pendingConstants(scenarios: Record<Scenario, ScenarioResult>): Unverifi
 
 function limitations(input: SimInput): string[] {
   const options = financeOptions(input.finance)
-  const inverter =
-    options.inverterReplacementCostRm === undefined
-      ? 'The cost of replacing the inverter is left out, so real savings will be lower.'
-      : options.inverterReplacementYear > options.horizonYears
-        ? 'The inverter replacement falls after the years covered, so its cost is not included.'
-        : 'One inverter replacement is included.'
+  const inverter = options.inverterReplacementYear > options.horizonYears
+    ? 'The inverter replacement falls after the years covered, so its cost is not included.'
+    : 'One inverter replacement is included. ' + (options.inverterReplacementCostRm === undefined
+      ? "Its cost is estimated from one seller's advertised prices."
+      : `The cost you entered is RM${options.inverterReplacementCostRm}.`)
   return [
     inverter,
     'Cleaning, maintenance, repairs, loans, insurance and the application fee are left out.',
@@ -113,14 +113,14 @@ export function runEngine(input: SimInput, solar: SolarSeries): EngineOutput {
   if (!Number.isFinite(input.systemKwp) || input.systemKwp <= 0) throw new RangeError('systemKwp must be finite and > 0')
   checkSolarMatches(input, solar)
 
-  const options = financeOptions(input.finance)
+  const options = financeForSystem(input)
   const growth = 1 + options.tariffEscalationPctPerYear / 100
   const cost = netCostRm({ price: input.systemPriceRm, kwac: inverterKwac(input), includeRebate: input.includeRebate })
 
   const runScenario = (scenario: Scenario) => {
     const year = simulateYear(input, solar, scenario)
     const yearlySavingsRm = projectSavings(input, solar, scenario, input.finance)
-    const flows = buildCashFlows({ yearlySavingsRm, netCostRm: cost, finance: input.finance })
+    const flows = buildCashFlows({ yearlySavingsRm, netCostRm: cost, finance: options })
     const result: ScenarioResult = {
       scenario,
       selfConsumptionRatio: year.selfConsumptionRatio,

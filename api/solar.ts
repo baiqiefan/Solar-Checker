@@ -16,7 +16,9 @@
  */
 import {
   PVGIS_DEFAULTS,
+  PvgisHttpError,
   fetchPvgisSeries,
+  type PvgisRequest,
   type SolarSeries,
 } from '../src/engine/solar/pvgis.js'
 
@@ -28,6 +30,8 @@ const CORS = { 'Access-Control-Allow-Origin': 'https://baiqiefan.github.io' }
 
 const memo = new Map<string, SolarSeries>()
 const MEMO_MAX = 50
+const PVGIS_TIMEOUT_MS = 55_000
+const RETRY_DELAY_MS = 500
 
 function num(params: URLSearchParams, key: string, fallback?: number): number | null {
   const raw = params.get(key)?.trim()
@@ -38,6 +42,36 @@ function num(params: URLSearchParams, key: string, fallback?: number): number | 
 
 function error(status: number, message: string): Response {
   return Response.json({ error: message }, { status, headers: { ...CORS, 'Cache-Control': 'no-store' } })
+}
+
+async function fetchWithRetry(req: PvgisRequest): Promise<SolarSeries> {
+  const deadline = Date.now() + PVGIS_TIMEOUT_MS
+  const controller = new AbortController()
+  const timedOut = new Error('PVGIS took too long to reply')
+  const timeout = new Promise<never>((_, reject) => {
+    controller.signal.addEventListener('abort', () => reject(timedOut), { once: true })
+  })
+  const timer = setTimeout(() => controller.abort(timedOut), PVGIS_TIMEOUT_MS)
+  const attempt = async () => {
+    if (Date.now() >= deadline) throw timedOut
+    const series = await Promise.race([
+      fetchPvgisSeries(req, url => fetch(url, { signal: controller.signal })), timeout,
+    ])
+    if (Date.now() >= deadline) throw timedOut
+    return series
+  }
+  try {
+    try {
+      return await attempt()
+    } catch (e) {
+      if (e instanceof PvgisHttpError && e.status !== 429 && e.status < 500) throw e
+      if (Date.now() + RETRY_DELAY_MS >= deadline) throw e
+    }
+    await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS))
+    return await attempt()
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export async function GET(request: Request): Promise<Response> {
@@ -69,9 +103,9 @@ export async function GET(request: Request): Promise<Response> {
   let series = memo.get(key)
   if (!series) {
     try {
-      series = await fetchPvgisSeries(req, (url) => fetch(url))
+      series = await fetchWithRetry(req)
     } catch (e) {
-      return error(502, `solar data unavailable: ${(e as Error).message}`)
+      return error(502, `solar data unavailable: ${e instanceof Error ? e.message : String(e)}`)
     }
     if (memo.size >= MEMO_MAX) memo.delete(memo.keys().next().value!)
     memo.set(key, series)
