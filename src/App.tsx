@@ -1,14 +1,15 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { PreferencesProvider, useI18n } from './lib/i18n'
 import SiteHeader from './components/SiteHeader'
-import CalculatorPage from './pages/CalculatorPage'
 import HomePage from './pages/HomePage'
 import QuoteCheckerPage from './pages/QuoteCheckerPage'
-import QuoteEntryPage from './pages/QuoteEntryPage'
 import { useCalculatorAnalysis } from './hooks/useCalculatorAnalysis'
 import { createCalculatorSession, readCalculatorSession, saveCalculatorSession, type CalculatorSession } from './lib/calculatorSession'
 import { calculatorForQuote, hasQuoteDraft, newQuoteSession, quoteEstimate, quoteMatch, readQuoteSession, reuseCalculator, saveQuoteSession } from './lib/quoteSession'
 import { quoteNumber, validateQuote } from './lib/quoteForm'
 
+const CalculatorPage = lazy(() => import('./pages/CalculatorPage'))
+const QuoteEntryPage = lazy(() => import('./pages/QuoteEntryPage'))
 const DocumentImport = lazy(() => import('./components/DocumentImport'))
 const ResultsPage = lazy(() => import('./pages/ResultsPage'))
 const QuoteReportPage = lazy(() => import('./pages/QuoteReportPage'))
@@ -23,6 +24,19 @@ function currentRoute() {
 }
 
 export default function App() {
+  const [sessionVersion, setSessionVersion] = useState(0)
+  function clearTab() {
+    saveCalculatorSession(createCalculatorSession())
+    saveQuoteSession(newQuoteSession())
+    window.location.hash = 'home'
+    setSessionVersion(version => version + 1)
+  }
+  return <PreferencesProvider><Application key={sessionVersion} onClearTab={clearTab} /></PreferencesProvider>
+}
+
+function Application({ onClearTab }: { onClearTab: () => void }) {
+  const { t } = useI18n()
+  const [clearAll, setClearAll] = useState(false)
   const route = useSyncExternalStore(subscribeToRoute, currentRoute, () => '#home')
   const [session, setSession] = useState(readCalculatorSession)
   const [quote, setQuote] = useState(readQuoteSession)
@@ -85,7 +99,7 @@ export default function App() {
     const linked = route === '#quote-bill-import' && !!quote.calculatorDraft
     const backToCalculator = () => { window.location.hash = linked ? 'quote-calculator' : 'calculator' }
     page = <main className="wrap quotation-workflow quotation-entry" key={route}>
-      <h1 className="import-page-heading">Read a document</h1>
+      <h1 className="import-page-heading">{t('Read a document')}</h1>
       {route === '#quote-import' ? <DocumentImport type="quote" current={quote.values}
         onConfirm={patch => {
           setQuote(current => ({ ...current, values: { ...current.values, ...patch },
@@ -103,7 +117,7 @@ export default function App() {
   } else if (route === '#calculator' || route === '#quote-calculator' || (route === '#results' && !session.submitted)) {
     const fromQuote = inQuoteCalculator
     page = <>
-      {fromQuote && <div className="wrap quotation-return"><a href={quote.generated ? '#quote-report' : '#quote-entry'}>Back to quotation</a></div>}
+      {fromQuote && <div className="wrap quotation-return"><a href={quote.generated ? '#quote-report' : '#quote-entry'}>{t('Back to quotation')}</a></div>}
       <CalculatorPage key={route} values={calculator.values} step={calculator.step} fromQuote={fromQuote}
         onChange={values => updateCalculator({ ...calculator, values, submitted: false })}
         onStepChange={step => updateCalculator({ ...calculator, step })}
@@ -127,7 +141,7 @@ export default function App() {
         setQuote(current => ({ ...current, generated: true }))
         window.location.hash = 'quote-report'
       }}
-      onClear={() => clearDialog.current?.showModal()} />
+      onClear={() => { setClearAll(false); clearDialog.current?.showModal() }} />
   } else if (route === '#quote-report') {
     page = <QuoteReportPage values={quote.values} estimate={quoteEstimate(match, analysis.state, showExample)}
       monthlyBillRm={quote.household ? quoteNumber(quote.household.monthlyBillMyr) : null}
@@ -135,7 +149,7 @@ export default function App() {
       onRetry={analysis.retry} onToggleDemo={() => setShowExample(current => !current)}
       onEdit={() => { window.location.hash = 'quote-entry' }}
       onCalculate={() => openQuoteCalculator(false)}
-      onClear={() => clearDialog.current?.showModal()} />
+      onClear={() => { setClearAll(false); clearDialog.current?.showModal() }} />
   } else if (route === '#quote-checker') {
     page = <QuoteCheckerPage hasDraft={hasQuoteDraft(quote)} hasReport={quote.generated} />
   } else {
@@ -147,25 +161,32 @@ export default function App() {
       <a className="skip-link" href="#page-content" onClick={event => {
         event.preventDefault()
         document.getElementById('page-content')?.focus()
-      }}>Skip to content</a>
+      }}>{t('Skip to content')}</a>
       <SiteHeader key={route} route={route} />
       <div id="page-content" tabIndex={-1}>
-        <Suspense fallback={<main className="wrap route-loading" role="status">Opening page…</main>}>{page}</Suspense>
+        <Suspense fallback={<main className="wrap route-loading" role="status">{t('Opening page…')}</main>}>{page}</Suspense>
       </div>
       <footer className="site-footer"><div className="wrap">
-        <span>Solar-Checker</span><span>Household solar planning for Malaysia</span>
+        <span>Solar-Checker</span><span>{t('Household solar planning for Malaysia')}</span>
+        <button className="footer-clear" type="button" onClick={() => { setClearAll(true); clearDialog.current?.showModal() }}>
+          {t('Clear household and quotation data')}
+        </button>
       </div></footer>
       <dialog ref={clearDialog} className="quote-clear-dialog" aria-labelledby="clear-quote-title">
-        <h2 id="clear-quote-title">Clear this quotation?</h2>
-        <p>This clears the manually entered quotation, its linked household details and this report from the tab.</p>
+        <h2 id="clear-quote-title">{t(clearAll ? 'Clear all data in this tab?' : 'Clear this quotation?')}</h2>
+        <p>{t(clearAll ? 'This clears the calculator, quotation, linked household and reports in this tab.' : 'This clears the manually entered quotation, its linked household details and this report from the tab.')}</p>
         <div className="quotation-actions">
-          <button type="button" className="button button-secondary" onClick={() => clearDialog.current?.close()}>Keep quotation</button>
+          <button type="button" className="button button-secondary" onClick={() => clearDialog.current?.close()}>{t(clearAll ? 'Keep my data' : 'Keep quotation')}</button>
           <button type="button" className="button button-primary" onClick={() => {
             clearDialog.current?.close()
+            if (clearAll) {
+              onClearTab()
+              return
+            }
             setQuote(newQuoteSession())
             setShowExample(false)
             window.location.hash = 'quote-checker'
-          }}>Clear and start again</button>
+          }}>{t(clearAll ? 'Clear my data' : 'Clear and start again')}</button>
         </div>
       </dialog>
     </>

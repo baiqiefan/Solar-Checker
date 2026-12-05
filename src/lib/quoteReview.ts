@@ -1,3 +1,5 @@
+import { localizeQuoteModelText } from './locales/quote'
+import { translator, type Translate } from './i18n'
 import type { AnalysisState } from './analysisRequest'
 import { quoteNumber, type QuoteValues } from './quoteForm'
 import { formatMoney, formatNumber, formatPayback, type SolarAnalysis } from './solarAnalysis'
@@ -72,7 +74,7 @@ function withinRounding(actual: number, expected: number, tolerance: number) {
   return Math.abs(actual - expected) <= tolerance + floatError
 }
 
-function checkFinance(q: QuoteValues, bill: number | null, costs: CostBreakdown): Finding[] {
+function checkFinance(q: QuoteValues, bill: number | null, costs: CostBreakdown, t: Translate): Finding[] {
   const findings: Finding[] = []
   const monthly = quoteNumber(q.monthlySavingsRm)
   const annual = quoteNumber(q.annualSavingsRm)
@@ -85,7 +87,7 @@ function checkFinance(q: QuoteValues, bill: number | null, costs: CostBreakdown)
       title: 'Monthly and annual savings',
       explanation: equal ? 'The annual claim agrees with twelve months of claimed savings within rounding.'
         : 'The annual claim differs from twelve times the monthly claim beyond rounding.',
-      evidence: formatMoney(monthly) + ' per month × 12 = ' + formatMoney(monthly * 12) + '. Annual claim: ' + formatMoney(annual) + '.',
+      evidence: t('{monthly} per month × 12 = {total}. Annual claim: {annual}.', { monthly: formatMoney(monthly), total: formatMoney(monthly * 12), annual: formatMoney(annual) }),
       why: 'This check assumes the monthly figure represents an average month.',
       question: equal ? 'Keep the two savings figures with the quote.' : 'Is the monthly saving an annual average or a particular month, and how did you calculate the annual saving?',
     })
@@ -104,14 +106,14 @@ function checkFinance(q: QuoteValues, bill: number | null, costs: CostBreakdown)
       + annual * halfUnit(q.paybackYears) + halfUnit(q.annualSavingsRm) * halfUnit(q.paybackYears)
     const equal = annual > 0 && withinRounding(total, annual * years, tolerance)
     const evidence = annual > 0
-      ? formatMoney(total) + ' ÷ ' + formatMoney(annual) + ' per year = ' + formatNumber(total / annual) + ' years.'
-      : 'Quoted price: ' + formatMoney(total) + '. Annual savings claim: RM 0.'
+      ? t('{price} ÷ {annual} per year = {years} years.', { price: formatMoney(total), annual: formatMoney(annual), years: formatNumber(total / annual) })
+      : t('Quoted price: {price}. Annual savings claim: RM 0.', { price: formatMoney(total) })
     findings.push({
       category: equal ? 'Consistent' : 'Potential Inconsistency', title: 'Simple-payback arithmetic',
       explanation: annual === 0 ? 'Zero annual savings cannot recover a positive quoted price under simple payback.'
         : equal ? 'The payback claim agrees with price divided by stated annual savings within rounding.'
           : 'The payback claim differs from price divided by the stated annual savings.',
-      evidence: evidence + ' Claimed payback: ' + formatNumber(years) + ' years.',
+      evidence: evidence + ' ' + t('Claimed payback: {years} years.', { years: formatNumber(years) }),
       why: 'This checks the installer’s arithmetic assuming constant savings. Rebates, financing, changing costs or other benefits could explain a different period.',
       question: equal ? 'Keep a record of the assumptions behind the quoted period.'
         : 'Which cost, savings, rebates and other assumptions did you use to calculate the claimed payback?',
@@ -120,7 +122,7 @@ function checkFinance(q: QuoteValues, bill: number | null, costs: CostBreakdown)
     findings.push({
       category: 'Needs Clarification', title: 'Annual savings behind payback',
       explanation: 'The quote gives a payback period without the annual savings used to calculate it.',
-      evidence: 'Payback: ' + formatNumber(years) + ' years. Annual savings: not provided.',
+      evidence: t('Payback: {years} years. Annual savings: not provided.', { years: formatNumber(years) }),
       why: 'The annual figure is needed to check simple-payback arithmetic.',
       question: 'Which annual savings and upfront price did you use for the payback period?',
     })
@@ -130,7 +132,7 @@ function checkFinance(q: QuoteValues, bill: number | null, costs: CostBreakdown)
     findings.push({
       category: 'Needs Clarification', title: 'Savings above the household bill',
       explanation: 'The claimed monthly saving exceeds the monthly electricity bill you supplied.',
-      evidence: 'Savings claim: ' + formatMoney(monthly) + '. Household bill: ' + formatMoney(bill) + '.',
+      evidence: t('Savings claim: {saving}. Household bill: {bill}.', { saving: formatMoney(monthly), bill: formatMoney(bill) }),
       why: 'The installer may be counting export credits, incentives or a different billing period.',
       question: 'Which bill period, export credits or incentives account for savings above my current bill?',
     })
@@ -143,7 +145,7 @@ function checkFinance(q: QuoteValues, bill: number | null, costs: CostBreakdown)
       category: equal ? 'Consistent' : 'Potential Inconsistency', title: 'Itemized installation costs',
       explanation: equal ? 'The entered cost lines reconcile with the quoted total within one sen.'
         : 'The entered cost lines sum to a different amount from the quoted total.',
-      evidence: 'Itemized: ' + formatMoney(costs.itemized) + '. Quoted total: ' + formatMoney(costs.total) + '.',
+      evidence: t('Itemized: {items}. Quoted total: {total}.', { items: formatMoney(costs.itemized), total: formatMoney(costs.total) }),
       why: 'An adjustment, discount, tax or duplicated charge can explain a difference.',
       question: equal ? 'Keep the itemized cost breakdown.' : 'Which charge, discount or adjustment explains the difference between the cost lines and the total?',
     })
@@ -152,7 +154,7 @@ function checkFinance(q: QuoteValues, bill: number | null, costs: CostBreakdown)
     findings.push({
       category: 'Information Missing', title: 'Itemized cost breakdown',
       explanation: 'Some applicable cost lines have no entered amount.',
-      evidence: costs.items.filter(item => item.amount === null && !(item.label === 'Battery' && q.batteryIncluded === 'no')).map(item => item.label).join(', ') + ': not provided.',
+      evidence: t('{items}: not provided.', { items: costs.items.filter(item => item.amount === null && !(item.label === 'Battery' && q.batteryIncluded === 'no')).map(item => t(item.label)).join(', ') }),
       why: 'A blank cost could be bundled into another line. It does not establish a zero price.',
       question: 'Can you itemize the equipment, labour and other fees and identify anything bundled into another line?',
     })
@@ -160,7 +162,7 @@ function checkFinance(q: QuoteValues, bill: number | null, costs: CostBreakdown)
   return findings
 }
 
-function checkSpecifications(q: QuoteValues): Finding[] {
+function checkSpecifications(q: QuoteValues, t: Translate): Finding[] {
   const findings: Finding[] = []
   const capacity = quoteNumber(q.systemKwp)
   const count = quoteNumber(q.panelCount)
@@ -172,7 +174,7 @@ function checkSpecifications(q: QuoteValues): Finding[] {
       category: equal ? 'Consistent' : 'Potential Inconsistency', title: 'Panel capacity',
       explanation: equal ? 'Panel count and wattage agree with the stated system capacity within rounding.'
         : 'The panels’ combined DC rating differs from the stated system capacity beyond rounding.',
-      evidence: formatNumber(count) + ' panels × ' + formatNumber(watts) + ' Wp = ' + formatNumber(panelKwp) + ' kWp. Stated: ' + formatNumber(capacity) + ' kWp.',
+      evidence: t('{count} panels × {watts} Wp = {capacity} kWp. Stated: {stated} kWp.', { count: formatNumber(count), watts: formatNumber(watts), capacity: formatNumber(panelKwp), stated: formatNumber(capacity) }),
       why: 'DC panel capacity and AC inverter capacity measure different things.',
       question: equal ? 'Keep the panel specification sheet.' : 'Is the quoted capacity the DC panel rating or the AC inverter rating, and which panels are included?',
     })
@@ -180,13 +182,13 @@ function checkSpecifications(q: QuoteValues): Finding[] {
   const missingEquipment = [
     !q.panelBrand.trim() && 'panel brand', !q.inverter.trim() && 'inverter brand and model',
     count === null && 'panel count', watts === null && 'panel wattage',
-  ].filter(Boolean)
+  ].filter((item): item is string => Boolean(item)).map(item => t(item))
   if (missingEquipment.length) {
     findings.push({
       category: 'Information Missing', title: 'Equipment specifications',
-      explanation: 'Some equipment specifications were not entered.', evidence: 'Missing: ' + missingEquipment.join(', ') + '.',
+      explanation: 'Some equipment specifications were not entered.', evidence: t('Missing: {items}.', { items: missingEquipment.join(', ') }),
       why: 'The equipment list helps identify what will be installed and verify the panel rating.',
-      question: 'Can you provide the ' + missingEquipment.join(', ') + ' and the corresponding equipment datasheets?',
+      question: t('Can you provide the {items} and the corresponding equipment datasheets?', { items: missingEquipment.join(', ') }),
     })
   }
   if (q.batteryIncluded === 'yes' && quoteNumber(q.batteryKwh) === null) {
@@ -201,7 +203,7 @@ function checkSpecifications(q: QuoteValues): Finding[] {
     findings.push({
       category: 'Potential Inconsistency', title: 'Battery charge without a battery',
       explanation: 'A positive battery cost was entered although the battery is marked as excluded.',
-      evidence: 'Battery excluded. Battery cost: ' + formatMoney(quoteNumber(q.batteryCostRm)) + '.',
+      evidence: t('Battery excluded. Battery cost: {cost}.', { cost: formatMoney(quoteNumber(q.batteryCostRm)) }),
       why: 'The cost might be a separately priced option.',
       question: 'Is the battery an optional extra, and is its cost included in the installation total?',
     })
@@ -217,26 +219,26 @@ function checkSpecifications(q: QuoteValues): Finding[] {
   return findings
 }
 
-function checkTerms(q: QuoteValues): Finding[] {
+function checkTerms(q: QuoteValues, t: Translate): Finding[] {
   const findings: Finding[] = []
   const warrantyItems = [
     ['panel product', q.productWarrantyYears], ['panel performance', q.performanceWarrantyYears],
     ['inverter', q.inverterWarrantyYears], ['workmanship', q.workmanshipWarrantyYears],
   ]
-  const missing = warrantyItems.filter(([, value]) => quoteNumber(value) === null).map(([label]) => label)
+  const missing = warrantyItems.filter(([, value]) => quoteNumber(value) === null).map(([label]) => t(label))
   if (missing.length) {
     findings.push({
       category: 'Information Missing', title: 'Warranty terms',
-      explanation: 'Some warranty periods were not entered.', evidence: 'Unspecified warranties: ' + missing.join(', ') + '.',
+      explanation: 'Some warranty periods were not entered.', evidence: t('Unspecified warranties: {items}.', { items: missing.join(', ') }),
       why: 'Different warranties cover different failures and may be handled by different parties.',
-      question: 'What are the warranty periods, coverage and claim process for ' + missing.join(', ') + '?',
+      question: t('What are the warranty periods, coverage and claim process for {items}?', { items: missing.join(', ') }),
     })
   }
   if (q.maintenanceIncluded === 'unknown' || (q.maintenanceIncluded === 'no' && quoteNumber(q.annualMaintenanceRm) === null)) {
     findings.push({
       category: q.maintenanceIncluded === 'unknown' ? 'Information Missing' : 'Needs Clarification', title: 'Maintenance arrangements',
       explanation: q.maintenanceIncluded === 'unknown' ? 'Maintenance coverage has not been specified.' : 'Maintenance is excluded and its annual cost was not entered.',
-      evidence: 'Maintenance included: ' + q.maintenanceIncluded + '. Annual cost: ' + (quoteNumber(q.annualMaintenanceRm) === null ? 'not provided' : formatMoney(quoteNumber(q.annualMaintenanceRm))) + '.',
+      evidence: t('Maintenance included: {status}. Annual cost: {amount}.', { status: t(q.maintenanceIncluded), amount: quoteNumber(q.annualMaintenanceRm) === null ? t('not provided') : formatMoney(quoteNumber(q.annualMaintenanceRm)) }),
       why: 'Ongoing service or replacements may require a separate budget.',
       question: 'Who pays for servicing and future inverter replacement, and what costs should I budget for?',
     })
@@ -245,7 +247,7 @@ function checkTerms(q: QuoteValues): Finding[] {
     findings.push({
       category: 'Needs Clarification', title: 'Taxes and additional charges',
       explanation: q.taxesIncluded === 'no' ? 'Taxes or additional installation charges are outside the stated price.' : 'Coverage of taxes and additional installation charges is unclear.',
-      evidence: 'Taxes and additional charges included: ' + q.taxesIncluded + '.',
+      evidence: t('Taxes and additional charges included: {status}.', { status: t(q.taxesIncluded) }),
       why: 'The amount due at installation may differ from the stated price.',
       question: 'Which taxes or additional installation charges are payable, and what is the final all-in price?',
     })
@@ -263,11 +265,11 @@ function checkTerms(q: QuoteValues): Finding[] {
 
 type DisplayUnit = 'RM' | 'years' | 'kWh'
 
-function displayValue(value: number, unit: DisplayUnit) {
-  return unit === 'RM' ? formatMoney(value) : formatNumber(value) + ' ' + (unit === 'years' && value === 1 ? 'year' : unit)
+function displayValue(value: number, unit: DisplayUnit, t: Translate) {
+  return unit === 'RM' ? formatMoney(value) : formatNumber(value) + ' ' + t(unit === 'years' && value === 1 ? 'year' : unit)
 }
 
-function compareClaims(q: QuoteValues, context: QuoteEstimate): Comparison[] {
+function compareClaims(q: QuoteValues, context: QuoteEstimate, t: Translate): Comparison[] {
   const analysis = 'analysis' in context ? context.analysis : null
   const demo = context.status === 'demo' || analysis?.source === 'demo'
   const inputs: { label: string; raw: string; unit: DisplayUnit; benchmark: number | null; unavailable?: string }[] = [
@@ -281,8 +283,8 @@ function compareClaims(q: QuoteValues, context: QuoteEstimate): Comparison[] {
     const claim = quoteNumber(raw)
     const usable = benchmark !== null && Number.isFinite(benchmark)
     const row: Comparison = {
-      label, claim: claim === null ? 'Not provided' : displayValue(claim, unit),
-      estimate: usable ? displayValue(benchmark, unit) : unavailable ?? 'Unavailable',
+      label, claim: claim === null ? 'Not provided' : displayValue(claim, unit, t),
+      estimate: usable ? displayValue(benchmark, unit, t) : unavailable ?? 'Unavailable',
       absoluteDifference: '—', percentageDifference: '—', warrantsClarification: false, explanation: 'No installer claim was provided.',
     }
     if (claim === null) return row
@@ -294,7 +296,7 @@ function compareClaims(q: QuoteValues, context: QuoteEstimate): Comparison[] {
     }
     const difference = claim - benchmark
     row.warrantsClarification = !demo && !withinRounding(claim, benchmark, halfUnit(raw))
-    row.absoluteDifference = displayValue(Math.abs(difference), unit)
+    row.absoluteDifference = displayValue(Math.abs(difference), unit, t)
     row.percentageDifference = benchmark > 0 ? formatNumber(Math.abs(difference) / benchmark * 100) + '%' : 'Not applicable'
     const baseline = demo ? 'illustrative example' : 'current estimate'
     row.explanation = difference === 0 ? 'The claim matches the ' + baseline + '.'
@@ -303,12 +305,12 @@ function compareClaims(q: QuoteValues, context: QuoteEstimate): Comparison[] {
   })
 }
 
-export function reviewQuote(values: QuoteValues, monthlyBillRm: number | null, estimate: QuoteEstimate) {
+export function reviewQuote(values: QuoteValues, monthlyBillRm: number | null, estimate: QuoteEstimate, t: Translate = translator('en')) {
   const costs = getCosts(values)
   const capacity = quoteNumber(values.systemKwp)
   const pricePerKwp = costs.total !== null && capacity !== null && capacity > 0 ? costs.total / capacity : null
-  const findings = [...checkFinance(values, monthlyBillRm, costs), ...checkSpecifications(values), ...checkTerms(values)]
-  const comparisons = compareClaims(values, estimate)
+  const findings = [...checkFinance(values, monthlyBillRm, costs, t), ...checkSpecifications(values, t), ...checkTerms(values, t)]
+  const comparisons = compareClaims(values, estimate, t)
   const real = estimate.status === 'engine' && estimate.analysis.source === 'engine'
   if (!real || comparisons.some(row => row.claim !== 'Not provided' && row.estimate === 'Unavailable')) {
     const stale = estimate.status === 'outdated'
@@ -325,9 +327,9 @@ export function reviewQuote(values: QuoteValues, monthlyBillRm: number | null, e
     findings.push({
       category: 'Needs Clarification', title: 'Assumptions behind the installer’s estimates',
       explanation: 'Some claims differ from the matching calculation beyond the precision of the figures entered.',
-      evidence: differences.map(row => row.label + ': installer ' + row.claim + ', estimate ' + row.estimate + '.').join(' '),
+      evidence: differences.map(row => t('{label}: installer {claim}, estimate {estimate}.', { label: t(row.label), claim: row.claim, estimate: row.estimate })).join(' '),
       why: 'Different usage assumptions, equipment or costs can explain these figures.',
-      question: 'Which assumptions did you use for ' + differences.map(row => row.label.toLowerCase()).join(', ') + ', and how do they compare with the calculator assumptions?',
+      question: t('Which assumptions did you use for {claims}, and how do they compare with the calculator assumptions?', { claims: differences.map(row => t(row.label).toLowerCase()).join(', ') }),
     })
   }
   // Editing a claim updates the side-by-side comparison immediately. Only show the
@@ -350,9 +352,14 @@ export function reviewQuote(values: QuoteValues, monthlyBillRm: number | null, e
           return false
       }
     }) : []
-  const followups = findings.filter(item => item.category !== 'Consistent' && item.category !== 'Independent Estimate Pending')
-  const questions = [...new Set([...followups.map(item => item.question), ...modelChecks.map(flag => flag.questionForInstaller)])]
-  return { modelChecks, pricePerKwp: Number.isFinite(pricePerKwp) ? pricePerKwp : null, findings, questions, costs, comparisons }
+  // Keep rule identifiers and categories stable across display languages.
+  const localizedFindings = findings.map(item => ({ ...item, title: t(item.title), explanation: t(item.explanation),
+    evidence: t(item.evidence), why: t(item.why), question: t(item.question) }))
+  const localizedComparisons = comparisons.map(row => ({ ...row, label: t(row.label), claim: t(row.claim), estimate: t(row.estimate),
+    percentageDifference: t(row.percentageDifference), explanation: t(row.explanation) }))
+  const followups = localizedFindings.filter(item => item.category !== 'Consistent' && item.category !== 'Independent Estimate Pending')
+  const questions = [...new Set([...followups.map(item => item.question), ...modelChecks.map(flag => localizeQuoteModelText(flag.questionForInstaller, t))])]
+  return { modelChecks, pricePerKwp: Number.isFinite(pricePerKwp) ? pricePerKwp : null, findings: localizedFindings, questions, costs, comparisons: localizedComparisons }
 }
 
 export type QuoteReview = ReturnType<typeof reviewQuote>

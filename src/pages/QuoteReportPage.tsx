@@ -1,3 +1,6 @@
+import { localizeQuoteModelText } from '../lib/locales/quote'
+import { localizeEngineText } from '../lib/locales/engineText'
+import { useI18n } from '../lib/i18n'
 import { useState } from 'react'
 import { CheckCircle2, ChevronDown, CircleHelp, ClipboardList, Copy, FileQuestion, Hourglass, Info, Pencil, Plus, Printer, ScanLine } from 'lucide-react'
 import QuoteCostChart from '../charts/QuoteCostChart'
@@ -27,12 +30,14 @@ const groups = [
   { label: 'Consistent', icon: CheckCircle2 },
 ] as const
 
-function displayValue(raw: string, unit?: string) {
-  if (!raw.trim()) return 'Not provided'
+type Translate = ReturnType<typeof useI18n>['t']
+
+function displayQuoteValue(t: Translate, raw: string, unit?: string) {
+  if (!raw.trim()) return t('Not provided')
   if (!unit) return raw.trim()
   const amount = quoteNumber(raw)
-  if (amount === null) return 'Not provided'
-  return unit === 'RM' ? formatMoney(amount) : formatNumber(amount) + ' ' + (amount === 1 && unit === 'years' ? 'year' : unit)
+  if (amount === null) return t('Not provided')
+  return unit === 'RM' ? formatMoney(amount) : formatNumber(amount) + ' ' + t(amount === 1 && unit === 'years' ? 'year' : unit)
 }
 
 function triState(value: string) {
@@ -40,15 +45,17 @@ function triState(value: string) {
 }
 
 function DataRows({ rows }: { rows: [string, string][] }) {
-  return <dl className="qr-data">{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+  const { t } = useI18n()
+  return <dl className="qr-data">{rows.map(([label, value]) => <div key={label}><dt>{t(label)}</dt><dd>{value}</dd></div>)}</dl>
 }
 
 function Findings({ findings }: { findings: Finding[] }) {
+  const { t } = useI18n()
   const first = groups.find(group => findings.some(f => f.category === group.label))
   const [expanded, setExpanded] = useState<Partial<Record<Finding['category'], boolean>>>({})
   return (
     <section className="qr-section" aria-labelledby="quote-findings-heading">
-      <h2 id="quote-findings-heading">Quotation findings</h2>
+      <h2 id="quote-findings-heading">{t("Quotation findings")}</h2>
       <div className="qr-finding-groups">
         {groups.map(({ label, icon: Icon }) => {
           const items = findings.filter(item => item.category === label)
@@ -59,18 +66,18 @@ function Findings({ findings }: { findings: Finding[] }) {
             <h3>
               <button type="button" className="qr-finding-toggle qr-interactive" aria-expanded={open} aria-controls={id}
                 onClick={() => setExpanded(previous => ({ ...previous, [label]: !open }))}>
-                <Icon size={18} aria-hidden="true" /><span>{label}</span><small>{items.length}</small><ChevronDown size={17} aria-hidden="true" />
+                <Icon size={18} aria-hidden="true" /><span>{t(label)}</span><small>{items.length}</small><ChevronDown size={17} aria-hidden="true" />
               </button>
-              <span className="qr-print-only">{label} ({items.length})</span>
+              <span className="qr-print-only">{t(label)} ({items.length})</span>
             </h3>
             <div id={id} className="qr-finding-body" data-open={open}>
               {items.map(f => <article className="qr-finding" key={f.title}>
                 <h4>{f.title}</h4>
                 <p>{f.explanation}</p>
                 <dl>
-                  <div><dt>Evidence</dt><dd>{f.evidence}</dd></div>
-                  <div><dt>Why it matters</dt><dd>{f.why}</dd></div>
-                  {f.question && <div><dt>Next action</dt><dd>{f.question}</dd></div>}
+                  <div><dt>{t("Evidence")}</dt><dd>{f.evidence}</dd></div>
+                  <div><dt>{t("Why it matters")}</dt><dd>{f.why}</dd></div>
+                  {f.question && <div><dt>{t("Next action")}</dt><dd>{f.question}</dd></div>}
                 </dl>
               </article>)}
             </div>
@@ -86,6 +93,7 @@ export function questionsToText(questions: string[]) {
 }
 
 function InstallerQuestions({ questions }: { questions: string[] }) {
+  const { t } = useI18n()
   const [feedback, setFeedback] = useState<'idle' | 'copied' | 'manual'>('idle')
   const text = questionsToText(questions)
   async function copy() {
@@ -97,14 +105,14 @@ function InstallerQuestions({ questions }: { questions: string[] }) {
     }
   }
   return <section className="qr-section" aria-labelledby="quote-questions-heading">
-    <div className="qr-section-top"><h2 id="quote-questions-heading">Questions to ask the installer</h2>
-      {questions.length > 0 && <button type="button" className="button button-secondary qr-interactive" onClick={copy}><Copy size={15} aria-hidden="true" />Copy questions</button>}
+    <div className="qr-section-top"><h2 id="quote-questions-heading">{t("Questions to ask the installer")}</h2>
+      {questions.length > 0 && <button type="button" className="button button-secondary qr-interactive" onClick={copy}><Copy size={15} aria-hidden="true" />{t("Copy questions")}</button>}
     </div>
     {questions.length ? <ol className="qr-questions">{questions.map(q => <li key={q}>{q}</li>)}</ol>
-      : <p className="qr-description">The available checks raised no follow-up questions for the installer.</p>}
+      : <p className="qr-description">{t("The available checks raised no follow-up questions for the installer.")}</p>}
     <div className="qr-interactive" role="status">
-      {feedback === 'copied' && <p>Questions copied.</p>}
-      {feedback === 'manual' && <label className="qr-copy-fallback">Select and copy the questions below.
+      {feedback === 'copied' && <p>{t("Questions copied.")}</p>}
+      {feedback === 'manual' && <label className="qr-copy-fallback">{t('Select and copy the questions below.')}
         <textarea readOnly value={text} rows={4} onFocus={event => event.target.select()} />
       </label>}
     </div>
@@ -132,77 +140,81 @@ function estimateMessage(estimate: QuoteEstimate) {
 }
 
 export default function QuoteReportPage({ values, estimate, monthlyBillRm, onEdit, onCalculate, onClear, onRetry, demoAvailable, onToggleDemo }: ReportProps) {
-  const review = reviewQuote(values, monthlyBillRm, estimate)
+  const { t, locale } = useI18n()
+  const displayValue = (raw: string, unit?: string) => displayQuoteValue(t, raw, unit)
+  const review = reviewQuote(values, monthlyBillRm, estimate, t)
   const missing = review.findings.filter(f => f.category === 'Information Missing').length
   const inconsistent = review.findings.filter(f => f.category === 'Potential Inconsistency').length
   const clarify = review.findings.filter(f => f.category === 'Needs Clarification').length
-  const priorities = [inconsistent && (inconsistent + ' possible ' + (inconsistent === 1 ? 'inconsistency' : 'inconsistencies')),
-    clarify && (clarify + (clarify === 1 ? ' point to clarify' : ' points to clarify')),
-    missing && (missing + (missing === 1 ? ' missing-information item' : ' missing-information items'))].filter(Boolean)
+  const priorities = [
+    inconsistent && t(inconsistent === 1 ? '{count} possible inconsistency' : '{count} possible inconsistencies', { count: inconsistent }),
+    clarify && t(clarify === 1 ? '{count} point to clarify' : '{count} points to clarify', { count: clarify }),
+    missing && t(missing === 1 ? '{count} missing-information item' : '{count} missing-information items', { count: missing }),
+  ].filter(Boolean)
   const followup = review.findings.find(f => f.category === 'Potential Inconsistency') ?? review.findings.find(f => f.category === 'Needs Clarification')
   const analysis = 'analysis' in estimate ? estimate.analysis : null
   const demo = estimate.status === 'demo' || analysis?.source === 'demo'
-  const provenance = estimateMessage(demo && analysis ? { status: 'demo', analysis } : estimate)
+  const provenance = t(estimateMessage(demo && analysis ? { status: 'demo', analysis } : estimate))
   const canModel = supportsQuoteComparison(values)
   const canRetry = (estimate.status === 'error' || (estimate.status === 'unavailable' && estimate.code === 'api-unavailable')) && !!onRetry
-  const columns = ['Claim', 'Installer', demo ? 'Illustrative example' : 'Independent estimate', 'Absolute difference', 'Difference (%)', 'Explanation']
+  const columns = ['Claim', 'Installer', demo ? 'Illustrative example' : 'Independent estimate', 'Absolute difference', 'Difference (%)', 'Explanation'].map(label => t(label))
   return (
     <main className="wrap quote-report">
       <header className="qr-heading">
-        <div><p className="eyebrow"><span className="eyebrow-rule" />Solar-Checker · Quote Checker</p>
-          <h1>Your Solar Quotation Review</h1>
-          <p className="qr-issuer">{values.installerName}{values.reference && <span> · Ref. {values.reference}</span>}{values.quoteDate && <span> · <time dateTime={values.quoteDate}>{values.quoteDate}</time></span>}</p>
+        <div><p className="eyebrow"><span className="eyebrow-rule" />{t("Solar-Checker · Quote Checker")}</p>
+          <h1>{t("Your Solar Quotation Review")}</h1>
+          <p className="qr-issuer">{values.installerName}{values.reference && <span> · {t('Ref. {reference}', { reference: values.reference })}</span>}{values.quoteDate && <span> · <time dateTime={values.quoteDate}>{values.quoteDate}</time></span>}</p>
         </div>
         <div className="qr-actions qr-interactive">
-          <button className="button button-primary" type="button" onClick={() => window.print()}><Printer size={17} aria-hidden="true" />Print / Save as PDF</button>
-          <button className="button button-secondary" type="button" onClick={onEdit}><Pencil size={16} aria-hidden="true" />Edit quotation</button>
+          <button className="button button-primary" type="button" onClick={() => window.print()}><Printer size={17} aria-hidden="true" />{t("Print / Save as PDF")}</button>
+          <button className="button button-secondary" type="button" onClick={onEdit}><Pencil size={16} aria-hidden="true" />{t("Edit quotation")}</button>
         </div>
       </header>
 
       <section className="qr-overview qr-section" aria-labelledby="quote-overview-heading">
-        <h2 id="quote-overview-heading">Quotation summary</h2>
-        <p>{priorities.length ? 'The checks found ' + new Intl.ListFormat('en-MY', { style: 'long', type: 'conjunction' }).format(priorities.map(String)) + '.'
-          : 'The available checks raised no arithmetic or completeness questions.'} {followup && <>First follow up on “{followup.title}”.</>}</p>
+        <h2 id="quote-overview-heading">{t("Quotation summary")}</h2>
+        <p>{priorities.length ? t('The checks found {summary}.', { summary: new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(priorities.map(String)) })
+          : t('The available checks raised no arithmetic or completeness questions.')} {followup && t('First follow up on “{title}”.', { title: followup.title })}</p>
         <div className="qr-key-figures">
-          <div><span>Quoted installation price</span><strong>{displayValue(values.totalRm, 'RM')}</strong></div>
-          <div><span>Proposed system capacity</span><strong>{displayValue(values.systemKwp, 'kWp')}</strong></div>
-          <div><span>Quoted price per kWp</span><strong>{formatMoney(review.pricePerKwp)}</strong></div>
+          <div><span>{t("Quoted installation price")}</span><strong>{displayValue(values.totalRm, 'RM')}</strong></div>
+          <div><span>{t("Proposed system capacity")}</span><strong>{displayValue(values.systemKwp, 'kWp')}</strong></div>
+          <div><span>{t("Quoted price per kWp")}</span><strong>{t(formatMoney(review.pricePerKwp))}</strong></div>
         </div>
         <DataRows rows={[
           ['Installer', displayValue(values.installerName)],
           ...(values.panelCount ? [['Panel count', displayValue(values.panelCount)] as [string, string]] : []),
           ['Solar panels', displayValue(values.panelBrand)], ['Inverter', displayValue(values.inverter)],
-          ['Battery included', triState(values.batteryIncluded)],
+          ['Battery included', t(triState(values.batteryIncluded))],
           ['Claimed monthly savings', displayValue(values.monthlySavingsRm, 'RM')], ['Claimed payback', displayValue(values.paybackYears, 'years')],
         ]} />
-        <p className="qr-method"><ClipboardList size={17} aria-hidden="true" /><span>User-entered quotation · Rule-based consistency checks. Price per kWp describes this quotation only.</span></p>
-        <p className="qr-summary-source">{demo && <strong>{DEMO_LABEL}. </strong>}{provenance}</p>
+        <p className="qr-method"><ClipboardList size={17} aria-hidden="true" /><span>{t("User-entered quotation · Rule-based consistency checks. Price per kWp describes this quotation only.")}</span></p>
+        <p className="qr-summary-source">{demo && <strong>{t(DEMO_LABEL)}. </strong>}{provenance}</p>
       </section>
 
       <section className="qr-section" aria-labelledby="quote-specs-heading">
-        <h2 id="quote-specs-heading">Installation terms and warranties</h2>
+        <h2 id="quote-specs-heading">{t("Installation terms and warranties")}</h2>
         <DataRows rows={[
           ['Power per panel', displayValue(values.panelWp, 'Wp')],
           ...(values.batteryIncluded !== 'no' ? [['Battery capacity', displayValue(values.batteryKwh, 'kWh')] as [string, string]] : []),
-          ['Taxes and additional charges included', triState(values.taxesIncluded)],
+          ['Taxes and additional charges included', t(triState(values.taxesIncluded))],
           ['Panel product warranty', displayValue(values.productWarrantyYears, 'years')], ['Panel performance warranty', displayValue(values.performanceWarrantyYears, 'years')],
           ['Inverter warranty', displayValue(values.inverterWarrantyYears, 'years')], ['Workmanship warranty', displayValue(values.workmanshipWarrantyYears, 'years')],
-          ['Maintenance included', triState(values.maintenanceIncluded)], ['Annual maintenance cost', displayValue(values.annualMaintenanceRm, 'RM')],
+          ['Maintenance included', t(triState(values.maintenanceIncluded))], ['Annual maintenance cost', displayValue(values.annualMaintenanceRm, 'RM')],
         ]} />
       </section>
       <QuoteCostChart costs={review.costs} />
 
       <section className="qr-section" aria-labelledby="quote-comparison-heading">
-        <h2 id="quote-comparison-heading">Installer claims and estimates</h2>
+        <h2 id="quote-comparison-heading">{t("Installer claims and estimates")}</h2>
         <div className={demo ? 'qr-provenance qr-demo' : 'qr-provenance'}><Info size={18} aria-hidden="true" />
-          <div>{demo && <strong>{DEMO_LABEL}</strong>}<p role="status">{provenance}</p>
-            {!canModel && <p>{values.batteryIncluded === 'yes'
+          <div>{demo && <strong>{t(DEMO_LABEL)}</strong>}<p role="status">{provenance}</p>
+            {!canModel && <p>{t(values.batteryIncluded === 'yes'
               ? 'The engine models solar without battery storage. This battery-inclusive quotation can be reviewed manually.'
-              : 'Confirm that the installation excludes battery storage and associated battery costs before comparing its estimates.'}</p>}
+              : 'Confirm that the installation excludes battery storage and associated battery costs before comparing its estimates.')}</p>}
           </div>
         </div>
-        <p className="qr-description">The percentage is the absolute difference divided by a positive estimate. A missing, zero or negative estimate has no percentage comparison.</p>
-        <table className="qr-compare" aria-label="Installer claims and calculation comparison">
+        <p className="qr-description">{t("The percentage is the absolute difference divided by a positive estimate. A missing, zero or negative estimate has no percentage comparison.")}</p>
+        <table className="qr-compare" aria-label={t("Installer claims and calculation comparison")}>
           <thead><tr>{columns.map(c => <th key={c} scope="col">{c}</th>)}</tr></thead>
           <tbody>{review.comparisons.map(row => <tr key={row.label}>
             <th scope="row">{row.label}</th>
@@ -210,44 +222,44 @@ export default function QuoteReportPage({ values, estimate, monthlyBillRm, onEdi
           </tr>)}</tbody>
         </table>
         <div className="qr-actions qr-interactive">
-          {!canModel && <button type="button" className="button button-secondary" onClick={onEdit}>Review battery details</button>}
-          {canRetry && <button type="button" className="button button-secondary" onClick={onRetry}>Retry calculation</button>}
+          {!canModel && <button type="button" className="button button-secondary" onClick={onEdit}>{t("Review battery details")}</button>}
+          {canRetry && <button type="button" className="button button-secondary" onClick={onRetry}>{t("Retry calculation")}</button>}
           {canModel && estimate.status !== 'engine' && estimate.status !== 'loading' && <button type="button" className="button button-secondary" onClick={onCalculate}>
-            {estimate.status === 'outdated' ? 'Recalculate with this quotation' : 'Open Solar Calculator'}
+            {t(estimate.status === 'outdated' ? 'Recalculate with this quotation' : 'Open Solar Calculator')}
           </button>}
           {demoAvailable && onToggleDemo && <button type="button" className="qr-link-button" aria-pressed={demo} onClick={onToggleDemo}>
-            {demo ? 'Hide illustrative comparison' : 'Show illustrative comparison'}
+            {t(demo ? 'Hide illustrative comparison' : 'Show illustrative comparison')}
           </button>}
         </div>
       </section>
 
       {review.modelChecks.length > 0 && <section className="qr-section" aria-labelledby="quote-model-checks">
-        <h2 id="quote-model-checks">Checks from the household model</h2>
+        <h2 id="quote-model-checks">{t("Checks from the household model")}</h2>
         {review.modelChecks.map(flag => <div className="qr-finding" key={flag.id}>
-          <h3>{flag.title}</h3><p>{flag.explanation}</p>
+          <h3>{localizeQuoteModelText(flag.title, t)}</h3><p>{localizeQuoteModelText(flag.explanation, t)}</p>
         </div>)}
       </section>}
       <Findings findings={review.findings} />
       <InstallerQuestions key={review.questions.join('\n')} questions={review.questions} />
 
       <section className="qr-section" aria-labelledby="quote-method-heading">
-        <h2 id="quote-method-heading">Assumptions and limitations</h2>
-        <p className="qr-description">The review checks arithmetic and completeness in your entries. A simple payback check compares the stated price with the installer’s annual savings. Financing, rebates and later costs may change that comparison.</p>
+        <h2 id="quote-method-heading">{t("Assumptions and limitations")}</h2>
+        <p className="qr-description">{t("The review checks arithmetic and completeness in your entries. A simple payback check compares the stated price with the installer’s annual savings. Financing, rebates and later costs may change that comparison.")}</p>
         {analysis && <div className="qr-model-notes">
-          {analysis.assumptions.length > 0 && <DataRows rows={analysis.assumptions.map(a => [a.label, a.value])} />}
-          {analysis.sources.length > 0 && <p><strong>Data sources</strong> · {analysis.sources.join(', ')}</p>}
-          {analysis.effectiveDates.length > 0 && <p><strong>Effective dates</strong> · {analysis.effectiveDates.join(', ')}</p>}
-          {[...analysis.limitations, ...analysis.warnings].map((note, i) => <p key={i}>{note}</p>)}
+          {analysis.assumptions.length > 0 && <DataRows rows={analysis.assumptions.map(a => [localizeEngineText(a.label, t), localizeEngineText(a.value, t)])} />}
+          {analysis.sources.length > 0 && <p><strong>{t("Data sources")}</strong> · {analysis.sources.map(source => localizeEngineText(source, t)).join(', ')}</p>}
+          {analysis.effectiveDates.length > 0 && <p><strong>{t("Effective dates")}</strong> · {analysis.effectiveDates.map(date => localizeEngineText(date, t)).join(', ')}</p>}
+          {[...analysis.limitations, ...analysis.warnings].map((note, i) => <p key={i}>{localizeEngineText(note, t)}</p>)}
         </div>}
-        <p className="qr-description">Missing details may already be covered in a separate agreement. Confirm them in writing. Savings and payback estimates are for planning.</p>
+        <p className="qr-description">{t("Missing details may already be covered in a separate agreement. Confirm them in writing. Savings and payback estimates are for planning.")}</p>
       </section>
 
       <section className="qr-next" aria-labelledby="quote-next-heading">
-        <h2 id="quote-next-heading">Next steps</h2>
-        <p>{review.questions.length ? 'Send the questions above to your installer and update this review when you receive their reply.' : 'Keep a copy with your quotation and review the final terms before signing.'}</p>
+        <h2 id="quote-next-heading">{t("Next steps")}</h2>
+        <p>{t(review.questions.length ? 'Send the questions above to your installer and update this review when you receive their reply.' : 'Keep a copy with your quotation and review the final terms before signing.')}</p>
         <div className="qr-actions qr-interactive">
-          <button className="button button-secondary" onClick={onEdit} type="button"><Pencil size={15} aria-hidden="true" />Update quotation</button>
-          <button className="qr-link-button" onClick={onClear} type="button"><Plus size={16} aria-hidden="true" />Start a new review</button>
+          <button className="button button-secondary" onClick={onEdit} type="button"><Pencil size={15} aria-hidden="true" />{t("Update quotation")}</button>
+          <button className="qr-link-button" onClick={onClear} type="button"><Plus size={16} aria-hidden="true" />{t("Start a new review")}</button>
         </div>
       </section>
     </main>

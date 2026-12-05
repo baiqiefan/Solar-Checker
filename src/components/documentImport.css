@@ -1,7 +1,8 @@
+.import-page-heading { font-size: clamp(1.8rem, 3vw, 2.5rem); font-weight: 650; margin-bottom: 1.3rem; }
 .document-import {
   margin-block: 1.25rem;
   padding: clamp(1rem, 3vw, 1.7rem);
-  background: white;
+  background: var(--surface, white);
   color: var(--forest);
   border: 1px solid var(--line);
   border-radius: 1rem;
@@ -12,14 +13,14 @@
 .document-import h3 { margin-top: 1.3rem; font-size: 1.15rem; }
 .document-import p { margin: .35rem 0; color: var(--muted); line-height: 1.5; }
 .import-top, .import-file, .import-progress, .import-drop { display: flex; align-items: center; gap: .8rem; }
-.import-icon { display: grid; place-content: center; flex: 0 0 2.8rem; height: 2.8rem; border-radius: .7rem; background: var(--forest); color: var(--yellow); }
+.import-icon { display: grid; place-content: center; flex: 0 0 2.8rem; height: 2.8rem; border-radius: .7rem; background: var(--accent-fill, var(--forest)); color: var(--yellow); }
 .import-kind, .import-package { display: flex; flex-wrap: wrap; gap: .5rem .8rem; align-items: center; font-weight: 600; margin-block: 1rem; }
 .document-import select, .document-import textarea, .document-import input:not([type="checkbox"],[type="file"]) {
-  min-width: 0; max-width: 100%; font: inherit; background: white; color: var(--forest);
-  padding: .55rem .65rem; border: 1px solid #a6b9ad; border-radius: .5rem;
+  min-width: 0; max-width: 100%; font: inherit; background: var(--surface, white); color: var(--forest);
+  padding: .55rem .65rem; border: 1px solid var(--control-line, #a6b9ad); border-radius: .5rem;
 }
-.import-drop { padding: 1rem; border-radius: .7rem; border: 1px dashed #809b88; background: var(--paper); flex-wrap: wrap; }
-.import-drop.is-dragging { background: #e7efe5; outline: 2px solid var(--forest); }
+.import-drop { padding: 1rem; border-radius: .7rem; border: 1px dashed var(--control-line, #809b88); background: var(--paper); flex-wrap: wrap; }
+.import-drop.is-dragging { background: var(--tint-surface, #e7efe5); outline: 2px solid var(--forest); }
 .import-drop button { margin-left: auto; }
 .import-file, .import-progress { flex-wrap: wrap; background: var(--paper); margin-block: .9rem; padding: .7rem .9rem; border-radius: .5rem; }
 .import-file div { margin-right: auto; min-width: 0; overflow-wrap: anywhere; }
@@ -41,7 +42,7 @@
 .import-edit > :first-child { flex: 1; width: 0; }
 .import-existing, .import-evidence { font-size: .88rem; overflow-wrap: anywhere; }
 .import-note { border-inline-start: 3px solid var(--yellow); padding-inline-start: .65rem; }
-.document-import .import-error { color: #842c1d; font-weight: 600; margin-block: .75rem; }
+.document-import .import-error { color: var(--error-ink, #842c1d); font-weight: 600; margin-block: .75rem; }
 .import-source { margin-top: 1rem; }
 .import-source summary { cursor: pointer; text-decoration: underline; }
 .import-source pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; margin: .3rem 0 .8rem; }

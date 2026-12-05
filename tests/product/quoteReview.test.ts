@@ -1,3 +1,5 @@
+import { translator } from '../../src/lib/i18n'
+import { localizeQuoteModelText } from '../../src/lib/locales/quote'
 import { describe, expect, it } from 'vitest'
 import { emptyCalculatorForm } from '../../src/lib/calculatorForm'
 import { getDemoResults } from '../../src/lib/mockSolarAdapter'
@@ -142,5 +144,28 @@ describe('independent estimates and installer claims', () => {
     expect(result.comparisons[2].estimate).toBe('No payback within the modeled period')
     expect(result.comparisons[2].absoluteDifference).toBe('—')
     expect(result.comparisons[3].estimate).toBe('Unavailable')
+  })
+})
+
+describe('localized quotation review', () => {
+  it.each([
+    ['zh', '每月与每年节省额', '光伏板品牌'],
+    ['ms', 'Penjimatan bulanan dan tahunan', 'jenama panel'],
+  ] as const)('renders %s findings and copyable questions with unchanged figures and categories', (language, title, equipment) => {
+    const result = reviewQuote({ ...minimal, monthlySavingsRm: '100', annualSavingsRm: '2,000' }, null, missing, translator(language))
+    const savings = result.findings.find(item => item.title === title)
+    expect(savings?.category).toBe('Potential Inconsistency')
+    expect(savings?.evidence).toMatch(/RM 100.*RM 1,200.*RM 2,000/)
+    expect(savings?.explanation).not.toContain('The annual claim')
+    expect(result.questions.some(question => question.includes(equipment))).toBe(true)
+    expect(result.pricePerKwp).toBe(4000)
+  })
+
+  it('keeps the exact engine numbers and retains unknown source explanations', () => {
+    const source = 'The quote gives a payback of 4.2 years. Our optimistic estimate is 7.8 years.'
+    expect(localizeQuoteModelText(source, translator('en'))).toBe(source)
+    expect(localizeQuoteModelText(source, translator('zh'))).toBe('报价注明的回本期是 4.2 年。 模型在乐观情景下预计为 7.8 年。')
+    expect(localizeQuoteModelText('What would you charge for a 4.5 kWp system?', translator('ms'))).toBe('Berapakah harga yang dikenakan untuk sistem 4.5 kWp?')
+    expect(localizeQuoteModelText('New engine message RM47.90.', translator('zh'))).toBe('New engine message RM47.90.')
   })
 })

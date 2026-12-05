@@ -118,12 +118,16 @@ const numberToken = /(?<![\d.,-])(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?![\d.,]|[
 const moneyUnit = /(?:RM|MYR)\s*\)?\s*[:=]?\s*$/i
 const monthUnit = /month|bulan|\/mo\b|每月/i
 const yearUnit = /year|annua|p\.?a\.?\b|yr\b|tahun|tahunan|每年/i
+const currentChargeLabel = /current[- ]+(?:(?:billing|period|month|electricity|energy)[- ]+)*(?:charges?|bill|cost)|(?:caj|bil|amaun)(?: elektrik)? (?:semasa|tempoh ini)|(?:本期|当期|當期|本月)(?:电费|電費|费用|費用)/i
+const payableLabel = /amount (?:due|payable)|total (?:amount )?(?:due|payable)|(?:jumlah|amaun) (?:perlu dibayar|kena dibayar|bayaran)|应付总额|應付總額|应缴总额|應繳總額/i
+const balanceLabel = /outstanding|arrears|previous balance|balance (?:brought|carried) forward|tunggak|baki (?:sebelum|terdahulu|dibawa)|欠款|欠费|欠費|上期结余|上期結餘/i
+
 function numericEvidence(d: Definition, value: string, excerpt: string): boolean {
   const n = quoteNumber(value)
-  if (d.id === 'currentChargesRm' && (!/(current|semasa|tempoh ini|本期)/i.test(excerpt)
-    || /outstanding|tunggak|total payable|amount due|jumlah perlu dibayar|baki terdahulu/i.test(excerpt))) return false
-  if (d.id === 'totalPayableRm' && !/amount due|total (?:amount )?payable|jumlah (?:perlu dibayar|bayaran)|amaun perlu dibayar/i.test(excerpt)) return false
-  if (d.id === 'outstandingRm' && !/outstanding|arrears|previous balance|tunggak|baki (?:sebelum|terdahulu)/i.test(excerpt)) return false
+  // A snippet containing two bill amount labels cannot identify which amount belongs to each.
+  if (d.id === 'currentChargesRm' && (!currentChargeLabel.test(excerpt) || payableLabel.test(excerpt) || balanceLabel.test(excerpt))) return false
+  if (d.id === 'totalPayableRm' && (!payableLabel.test(excerpt) || currentChargeLabel.test(excerpt) || balanceLabel.test(excerpt))) return false
+  if (d.id === 'outstandingRm' && (!balanceLabel.test(excerpt) || currentChargeLabel.test(excerpt) || payableLabel.test(excerpt))) return false
   if (['monthlySavingsRm', 'annualSavingsRm'].includes(d.id) && !/sav(?:e|ing)|jimat|penjimatan/i.test(excerpt)) return false
   if (d.id === 'totalRm' && (!/\b(?:total|jumlah|price|harga)\b/i.test(excerpt)
     || /(?:panel|inverter|battery|bateri|labour|subtotal|sub-total|deposit|instalment)\s+(?:price|cost|amount|harga)|\b(?:subtotal|deposit|instalment)\b/i.test(excerpt))) return false

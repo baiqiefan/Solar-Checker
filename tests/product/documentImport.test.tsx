@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server'
+import { PreferencesProvider } from '../../src/lib/i18n'
 import { describe, expect, it, vi } from 'vitest'
 import DocumentImport, { canExtract } from '../../src/components/DocumentImport'
 import { DocumentReview, type DocumentFormTarget } from '../../src/components/DocumentReview'
@@ -62,6 +63,29 @@ describe('document import and explicit review', () => {
     expect(html).toContain('Current form value for 2026-09: <strong>611</strong>')
     expect(useBox(html, 'Current-period electricity consumption')).not.toContain('checked')
     expect(useBox(html, 'Total amount payable')).toBe('')
+  })
+
+  it.each([
+    ['zh', '导入太阳能安装报价单', '核对提取的资料', '第 1 页'],
+    ['ms', 'Import sebut harga solar', 'Semak maklumat yang diekstrak', 'Halaman 1'],
+  ])('renders the %s document flow and keeps user data and source text verbatim', (language, title, reviewTitle, evidencePage) => {
+    vi.stubGlobal('window', { localStorage: { getItem: (key: string) => key === 'solar-checker:language' ? language : null } })
+    try {
+      const target = quoteTarget({ installerName: 'Check source' })
+      const result = {
+        documentType: 'quote' as const,
+        packages: [{ label: 'Printed offer', fields: [{ ...field('installerName', 'Missing', ''), evidence: 'Printed installer: Missing' }] }],
+      }
+      const markup = renderToStaticMarkup(<PreferencesProvider><DocumentImport {...target} /><DocumentReview target={target} result={result} /></PreferencesProvider>)
+      expect(markup).toContain(title)
+      expect(markup).toContain(reviewTitle)
+      expect(markup).toContain(evidencePage)
+      expect(markup).toContain('Printed installer: Missing')
+      expect(markup).toContain('value="Missing"')
+      expect(markup).toContain('<strong>Check source</strong>')
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 
   it('requires selecting a package before showing an editable quote or a confirmation action', () => {

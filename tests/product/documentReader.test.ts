@@ -25,6 +25,11 @@ describe('local document boundary', () => {
     expect(clean).not.toMatch(/Resident|Jalan|123456|example@/)
   })
 
+  it('removes Chinese-labelled private data while retaining amounts for review', () => {
+    const source = ['客户姓名：示例客户', '地址：虚构地址', '账号：12345678', '本期电费 RM100', '电表编号：7654321', '用电量 490 kWh']
+    expect(redactDocumentText(source.join('\n'))).toBe('本期电费 RM100\n用电量 490 kWh')
+  })
+
   it('sends nothing without explicit consent and rejects blank or overly large selections', async () => {
     const fetcher = vi.fn()
     vi.stubGlobal('fetch', fetcher)

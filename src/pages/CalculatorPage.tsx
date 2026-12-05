@@ -1,3 +1,4 @@
+import { useI18n } from '../lib/i18n'
 import { Check, ChevronLeft, ClipboardList } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
@@ -5,7 +6,6 @@ import { CalculatorReview } from '../components/CalculatorReview'
 import { HouseholdStep, QuotationStep, UsageStep } from '../components/CalculatorSteps'
 import { validateCalculatorStep } from '../lib/calculatorForm'
 import type { CalculatorFormValues, FormErrors } from '../lib/calculatorForm'
-import './calculator.css'
 
 const stages = [
   { name: 'Household information', short: 'Household', detail: 'Have your last 12 monthly kWh readings ready for the Peninsular Malaysian home you want to assess.' },
@@ -24,13 +24,14 @@ interface CalculatorPageProps {
 }
 
 export default function CalculatorPage({ values, onChange, step, onStepChange, onCalculate, fromQuote = false }: CalculatorPageProps) {
+  const { t } = useI18n()
   const [submitting, setSubmitting] = useState(false)
   const [editing, setEditing] = useState(false)
   const [validatedStep, setValidatedStep] = useState<number | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const form = useRef<HTMLFormElement>(null)
   const previousStep = useRef(step)
-  const errors = validatedStep === step ? validateCalculatorStep(step, values) : {}
+  const errors = validatedStep === step ? validateCalculatorStep(step, values, t) : {}
   const stage = stages[step - 1]
 
   useEffect(() => {
@@ -79,20 +80,20 @@ export default function CalculatorPage({ values, onChange, step, onStepChange, o
   return (
     <main className="calculator-page wrap" id="main-content">
       <div className="calc-intro">
-        <h1>Solar Calculator</h1>
-        <p>Review your electricity use and solar quotation in four steps.</p>
+        <h1>{t("Solar Calculator")}</h1>
+        <p>{t("Review your electricity use and solar quotation in four steps.")}</p>
       </div>
       {step === 1 && <p className="calc-import-link"><a className="button button-secondary"
-        href={fromQuote ? '#quote-bill-import' : '#bill-import'}>Read a TNB bill PDF</a></p>}
+        href={fromQuote ? '#quote-bill-import' : '#bill-import'}>{t("Read a TNB bill PDF")}</a></p>}
       <div className="calc-layout">
-        <aside className="calc-progress" aria-label="Calculator progress">
-          <div className="calc-progress-title"><ClipboardList size={18} aria-hidden="true" /> Your progress</div>
+        <aside className="calc-progress" aria-label={t("Calculator progress")}>
+          <div className="calc-progress-title"><ClipboardList size={18} aria-hidden="true" /> {t("Your progress")}</div>
           <ol>
             {stages.map((item, index) => (
               <li key={item.short} data-state={index + 1 < step ? 'complete' : index + 1 === step ? 'current' : 'upcoming'}
                 aria-current={index + 1 === step ? 'step' : undefined}>
                 <span className="calc-counter" aria-hidden="true">{index + 1 < step ? <Check size={15} /> : index + 1}</span>
-                <span>{item.short}</span>
+                <span>{t(item.short)}</span>
               </li>
             ))}
           </ol>
@@ -100,24 +101,24 @@ export default function CalculatorPage({ values, onChange, step, onStepChange, o
 
         <form noValidate ref={form} onSubmit={handleSubmit} className="calc-card" aria-labelledby="calc-stage-heading">
           <div className="calc-section-top">
-            <p className="eyebrow">Step {step} of 4</p>
-            <h2 id="calc-stage-heading" tabIndex={-1} ref={heading}>{stage.name}</h2>
-            <p>{step === 4 && fromQuote ? 'Check your household and system details before returning to the quotation.' : stage.detail}</p>
+            <p className="eyebrow">{t("Step {step} of 4", { step })}</p>
+            <h2 id="calc-stage-heading" tabIndex={-1} ref={heading}>{t(stage.name)}</h2>
+            <p>{t(step === 4 && fromQuote ? 'Check your household and system details before returning to the quotation.' : stage.detail)}</p>
           </div>
           {step === 1 && <HouseholdStep {...fields} />}
           {step === 2 && <UsageStep {...fields} />}
           {step === 3 && <QuotationStep {...fields} />}
           {step === 4 && <CalculatorReview values={values} onEdit={(next) => { setEditing(true); goTo(next) }} />}
-          {Object.keys(errors).length > 0 && <p role="alert" className="calc-error calc-error-summary">Please check the highlighted fields.</p>}
+          {Object.keys(errors).length > 0 && <p role="alert" className="calc-error calc-error-summary">{t("Please check the highlighted fields.")}</p>}
 
           <div className="calc-actions">
             {step > 1 && (
               <button type="button" className="calc-back" onClick={() => { setEditing(false); goTo(step - 1) }}>
-                <ChevronLeft size={17} aria-hidden="true" /> Back
+                <ChevronLeft size={17} aria-hidden="true" /> {t("Back")}
               </button>
             )}
             <button type="submit" disabled={submitting} className="button button-primary">
-              {step === 4 ? (fromQuote ? 'Use these details for my quote' : 'Calculate My Solar Savings') : editing ? 'Save and review' : 'Next'}
+              {t(step === 4 ? (fromQuote ? 'Use these details for my quote' : 'Calculate My Solar Savings') : editing ? 'Save and review' : 'Next')}
             </button>
           </div>
         </form>

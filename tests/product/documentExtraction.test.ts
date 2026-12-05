@@ -35,6 +35,20 @@ describe('page-grounded document fields', () => {
       expect(field(result,'currentChargesRm')).toMatchObject({value:null,status:'invalid'})
     }
   })
+  it('keeps mixed bill amount labels out of the current charges field in all three interface languages', () => {
+    const samples = [
+      ['Current charges RM100', 'Total amount payable RM135'],
+      ['Caj elektrik semasa RM100', 'Baki dibawa ke hadapan RM135'],
+      ['本期电费 RM100', '应付总额 RM135'],
+    ]
+    for (const [currentCharge, otherAmount] of samples) {
+      const text = currentCharge + '\n' + otherAmount
+      const input = [{ page: 1, text }]
+      expect(field(resolve('bill', [f('bill', 'currentChargesRm', '135', text)], input), 'currentChargesRm').status).toBe('invalid')
+      expect(field(resolve('bill', [f('bill', 'currentChargesRm', '100', currentCharge)], input), 'currentChargesRm').value).toBe('100')
+    }
+  })
+
   it('rejects fabricated evidence, mismatched units, negative or unprinted amounts and private evidence', () => {
     const cases = [
       f('quote','systemKwp','5','Inverter AC capacity 5 kW'),
