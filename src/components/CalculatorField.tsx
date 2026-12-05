@@ -1,3 +1,5 @@
+import '../pages/calculator.css'
+import { useI18n } from '../lib/i18n'
 import { CircleHelp } from 'lucide-react'
 import type { ReactNode } from 'react'
 
@@ -11,11 +13,12 @@ interface FieldProps {
 }
 
 export function CalculatorField({ name, label, help, optional, error, children }: FieldProps) {
+  const { t } = useI18n()
   return (
     <div className="calc-field">
       <div className="calc-label-row">
         <label htmlFor={name}>
-          {label}{optional && <span className="calc-optional"> (optional)</span>}
+          {t(label)}{optional && <span className="calc-optional"> {t('(optional)')}</span>}
         </label>
         <details
           className="calc-help"
@@ -26,8 +29,8 @@ export function CalculatorField({ name, label, help, optional, error, children }
             if (event.key === 'Escape') event.currentTarget.open = false
           }}
         >
-          <summary aria-label={`Help for ${label}`}><CircleHelp size={16} aria-hidden="true" /></summary>
-          <span role="tooltip">{help}</span>
+          <summary aria-label={t('Help for {field}', { field: t(label) })}><CircleHelp size={16} aria-hidden="true" /></summary>
+          <span role="tooltip">{t(help)}</span>
         </details>
       </div>
       {children}
@@ -43,6 +46,7 @@ interface AmountFieldProps extends Omit<FieldProps, 'children'> {
 }
 
 export function AmountField({ value, unit, onChange, ...field }: AmountFieldProps) {
+  const { t } = useI18n()
   return (
     <CalculatorField {...field}>
       <div className="calc-amount" data-invalid={Boolean(field.error)}>
@@ -58,7 +62,7 @@ export function AmountField({ value, unit, onChange, ...field }: AmountFieldProp
           aria-describedby={[field.name + '-unit', field.error && field.name + '-error'].filter(Boolean).join(' ')}
           onChange={(event) => onChange(event.target.value)}
         />
-        <span id={field.name + '-unit'} className="calc-unit">{unit}</span>
+        <span id={field.name + '-unit'} className="calc-unit">{t(unit)}</span>
       </div>
     </CalculatorField>
   )

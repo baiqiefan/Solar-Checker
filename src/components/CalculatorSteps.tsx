@@ -1,3 +1,4 @@
+import { useI18n } from '../lib/i18n'
 import { AmountField, CalculatorField } from './CalculatorField'
 import { locations, months, usageOptions } from '../lib/calculatorForm'
 import type { CalculatorFormValues, FormErrors } from '../lib/calculatorForm'
@@ -11,17 +12,19 @@ interface StepProps {
 function Selection({ name, label, help, choices, values, errors, onChange }: StepProps & {
   name: 'phase' | 'includeRebate'; label: string; help: string; choices: [string, string][]
 }) {
+  const { t } = useI18n()
   return <CalculatorField name={name} label={label} help={help} error={errors[name]}>
     <select id={name} name={name} required value={values[name]} aria-invalid={!!errors[name]}
       aria-describedby={errors[name] ? name + '-error' : undefined}
       onChange={event => onChange({ ...values, [name]: event.target.value })}>
-      <option value="">Choose an option</option>
-      {choices.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+      <option value="">{t("Choose an option")}</option>
+      {choices.map(([value, text]) => <option key={value} value={value}>{t(text)}</option>)}
     </select>
   </CalculatorField>
 }
 
 export function HouseholdStep({ values, errors, onChange }: StepProps) {
+  const { t } = useI18n()
   return (
     <div className="calc-fields">
       <div className="calc-full-width">
@@ -34,8 +37,8 @@ export function HouseholdStep({ values, errors, onChange }: StepProps) {
             aria-invalid={Boolean(errors.location)} aria-describedby={errors.location ? 'location-error' : undefined}
             onChange={(event) => onChange({ ...values, location: event.target.value })}
           >
-            <option value="">Select a state or federal territory</option>
-            {locations.map((location) => <option key={location}>{location}</option>)}
+            <option value="">{t("Select a state or federal territory")}</option>
+            {locations.map((location) => <option key={location} value={location}>{t(location)}</option>)}
           </select>
         </CalculatorField>
       </div>
@@ -45,18 +48,18 @@ export function HouseholdStep({ values, errors, onChange }: StepProps) {
         value={values.monthlyBillMyr} error={errors.monthlyBillMyr}
         onChange={(value) => onChange({ ...values, monthlyBillMyr: value })}
       />
-      <div className="calc-full-width"><p>Use approximate map coordinates for your area. Only the rounded coordinates and panel angles are sent to the weather service.</p></div>
+      <div className="calc-full-width"><p>{t("Use approximate map coordinates for your area. Only the rounded coordinates and panel angles are sent to the weather service.")}</p></div>
       <AmountField name="latitude" label="Latitude" unit="° N" value={values.latitude} error={errors.latitude}
         help="Copy the first map coordinate for your neighbourhood in Peninsular Malaysia."
         onChange={latitude => onChange({ ...values, latitude })} />
       <AmountField name="longitude" label="Longitude" unit="° E" value={values.longitude} error={errors.longitude}
         help="Copy the second map coordinate for the same neighbourhood."
         onChange={longitude => onChange({ ...values, longitude })} />
-      <fieldset className="calc-full-width calc-months"><legend>Electricity used in each month</legend>
-        <p>Use your last 12 bills. Enter each reading under its calendar month, in kWh. A bill in RM alone cannot supply these readings.</p>
-        {values.monthlyUsageKwh && <p>Your earlier single reading was {values.monthlyUsageKwh} kWh. Enter it under the corresponding month.</p>}
+      <fieldset className="calc-full-width calc-months"><legend>{t("Electricity used in each month")}</legend>
+        <p>{t("Use your last 12 bills. Enter each reading under its calendar month, in kWh. A bill in RM alone cannot supply these readings.")}</p>
+        {values.monthlyUsageKwh && <p>{t("Your earlier single reading was {value} kWh. Enter it under the corresponding month.", { value: values.monthlyUsageKwh })}</p>}
         <div className="calc-month-grid">{months.map((month, i) => <AmountField key={month}
-          name={'month' + i} label={month} unit="kWh" help={'Use the kWh consumption shown on your ' + month + ' bill.'}
+          name={'month' + i} label={month} unit="kWh" help={t('Use the kWh consumption shown on your {month} bill.', { month: t(month) })}
           value={values.monthlyKwh[i]} error={errors[`month${i}`]}
           onChange={value => onChange({ ...values, monthlyKwh: values.monthlyKwh.map((old, index) => index === i ? value : old) })} />)}</div>
       </fieldset>
@@ -65,9 +68,10 @@ export function HouseholdStep({ values, errors, onChange }: StepProps) {
 }
 
 export function UsageStep({ values, errors, onChange }: StepProps) {
+  const { t } = useI18n()
   return (
     <div className="calc-fields"><fieldset className="calc-usage calc-full-width">
-      <legend>Daytime electricity usage</legend>
+      <legend>{t("Daytime electricity usage")}</legend>
       {usageOptions.map((option) => (
         <label key={option.value} className="calc-choice" data-selected={values.daytimeUsage === option.value}>
           <input
@@ -78,8 +82,8 @@ export function UsageStep({ values, errors, onChange }: StepProps) {
             onChange={() => onChange({ ...values, daytimeUsage: option.value })}
           />
           <span>
-            <strong>{option.title}</strong>
-            <span>{option.description}</span>
+            <strong>{t(option.title)}</strong>
+            <span>{t(option.description)}</span>
           </span>
         </label>
       ))}

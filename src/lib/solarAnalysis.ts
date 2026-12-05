@@ -75,10 +75,10 @@ export function formatMoney(value: number | null): string {
   return finite(value) === null ? 'Unavailable' : 'RM ' + formatNumber(value)
 }
 
-export function formatPayback(payback: Payback): string {
-  if (payback.status === 'not-reached') return 'No payback within the modeled period'
-  if (payback.status !== 'reached' || nonnegative(payback.years) === null) return 'Unavailable'
-  return formatNumber(payback.years) + (payback.years === 1 ? ' year' : ' years')
+export function formatPayback(payback: Payback, t = (message: string) => message): string {
+  if (payback.status === 'not-reached') return t('No payback within the modeled period')
+  if (payback.status !== 'reached' || nonnegative(payback.years) === null) return t('Unavailable')
+  return formatNumber(payback.years) + ' ' + t(payback.years === 1 ? 'year' : 'years')
 }
 
 type AmountColumn = 'billBeforeRm' | 'billAfterRm' | 'savingsRm' | 'selfConsumedKwh' | 'exportedKwh' | 'importedKwh'

@@ -2,11 +2,15 @@ import type { CalculatorFormValues } from './calculatorForm'
 import { fieldDefinitions, validFieldValue, type DocumentType } from './documentExtraction'
 import { emptyQuote, validateQuote, type QuoteValues } from './quoteForm'
 
+export class DocumentFieldError extends Error {
+  constructor(readonly label: string) { super('Check the reviewed value for ' + label + '.') }
+}
+
 function validateSelection(type: DocumentType, selected: Record<string, string>) {
   const defs = fieldDefinitions(type)
   for (const [id, value] of Object.entries(selected)) {
     const def = defs.find(d => d.id === id)
-    if (!def || typeof value !== 'string' || !validFieldValue(def, value.trim())) throw new Error('Check the reviewed value for ' + (def?.label ?? 'the selected field') + '.')
+    if (!def || typeof value !== 'string' || !validFieldValue(def, value.trim())) throw new DocumentFieldError(def?.label ?? 'the selected field')
   }
 }
 

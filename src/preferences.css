@@ -1,0 +1,62 @@
+/* The light palette also applies to printed reports, independent of the screen preference. */
+@media screen {
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --paper: #10221c;
+    --forest: #e6f3e8;
+    --muted: #b7cabd;
+    --line: #40594f;
+    --surface: #192f27;
+    --soft-surface: #213b30;
+    --tint-surface: #2b493b;
+    --accent-fill: #20533f;
+    --accent-hover: #306b50;
+    --accent-ink: #91d8ad;
+    --accent-line: #507560;
+    --control-line: #779282;
+    --warn-surface: #403622;
+    --warn-ink: #f3d582;
+    --error-ink: #ffad9e;
+    --chart-grid: #3c5649;
+    --chart-mid: #99bda8;
+    --chart-strong: #6dd5a3;
+  }
+  :root[data-theme="dark"] .recharts-cartesian-axis-tick text { fill: var(--muted); }
+  :root[data-theme="dark"] .recharts-cartesian-grid line { stroke: var(--chart-grid); }
+  :root[data-theme="dark"] .recharts-default-tooltip { background-color: var(--surface) !important; border-color: var(--line) !important; color: var(--forest); }
+  :root[data-theme="dark"] .recharts-line-curve[stroke="#165842"],
+  :root[data-theme="dark"] .recharts-line-dots circle[stroke="#165842"] { stroke: var(--chart-strong); }
+  :root[data-theme="dark"] .recharts-line-curve[stroke="#5c7c69"] { stroke: var(--chart-mid); }
+}
+
+.header-row { gap: clamp(.65rem, 2vw, 2rem); }
+.site-nav { order: 1; }
+.site-preferences { order: 2; display: flex; align-items: center; gap: .4rem; }
+.language-control, .theme-control { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; border: 1px solid var(--line); border-radius: .6rem; background: var(--paper); color: var(--forest); }
+.language-control { position: relative; }
+.language-short { display: none; }
+.language-control > svg { position: absolute; left: .55rem; pointer-events: none; }
+.language-control select { max-width: 100%; min-height: 2.7rem; padding: .3rem .35rem .3rem 1.95rem; color: inherit; border-radius: inherit; appearance: auto; font: inherit; font-size: .88rem; }
+.theme-control { width: 2.75rem; }
+.theme-control[aria-pressed="true"] { color: var(--yellow); border-color: var(--control-line, var(--line)); }
+.footer-clear { min-height: 2.75rem; text-decoration: underline; text-underline-offset: .15rem; }
+@media (max-width: 54rem) {
+  .header-row { min-height: 4.3rem; flex-wrap: wrap; gap: .35rem; padding-block: .5rem; justify-content: start; }
+  .site-preferences { order: 0; margin-left: auto; }
+  .menu-button { order: 0; display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid var(--line); border-radius: .6rem; }
+  .site-nav { display: none; flex-basis: 100%; }
+  .site-nav.is-open { display: grid; gap: 0; border-top: 1px solid var(--line); padding-block: .3rem; }
+  .site-nav a { padding: .75rem .1rem; }
+}
+@media (max-width: 30rem) {
+  .header-row .brand { font-size: 1.1rem; gap: .35rem; }
+  .header-row .brand-icon { width: 1.85rem; height: 1.85rem; }
+  .header-row .brand-icon svg { width: 1.3rem; }
+  .language-control > svg { display: none; }
+  .language-control { min-width: 3.5rem; }
+  .language-short { display: inline-flex; align-items: center; gap: .2rem; font-size: .88rem; font-weight: 600; }
+  .language-control select { position: absolute; inset: 0; width: 100%; opacity: 0; }
+  .language-control:focus-within { outline: 3px solid var(--accent-ink, #397d69); outline-offset: 3px; }
+  .site-preferences { gap: .22rem; }
+}
+:lang(zh) :is(.hero-copy h1, .how-heading h2, .analysis-header h1, .eyebrow) { letter-spacing: normal; }
