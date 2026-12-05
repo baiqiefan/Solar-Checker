@@ -1,5 +1,7 @@
 import { useI18n } from '../lib/i18n'
 import { ChevronDown, MessageSquareText, Pencil } from 'lucide-react'
+import { monthSource, sourceLabels } from '../lib/smartInputs'
+import { InputAssumptions } from './InputProvenance'
 import { usageOptions } from '../lib/calculatorForm'
 import type { CalculatorFormValues } from '../lib/calculatorForm'
 import { DEMO_LABEL, formatMoney, formatNumber, formatPayback } from '../lib/solarAnalysis'
@@ -37,12 +39,13 @@ function entry(text: string, unit: string, t: Translate) {
 function householdFields(values: CalculatorFormValues, t: Translate, locale: string): Detail[] {
   const usage = usageOptions.find(option => option.value === values.daytimeUsage)
   const month = new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' })
-  const readings = values.monthlyKwh.map((amount, i) => month.format(Date.UTC(2024, i, 1)) + ' ' + t(entry(amount, 'kWh', t)))
+  const readings = values.monthlyKwh.map((amount, i) => month.format(Date.UTC(2024, i, 1)) + ' ' + t(entry(amount, 'kWh', t))
+    + (monthSource(values, i) === 'bill' ? '' : ' (' + t(sourceLabels[monthSource(values, i)]) + ')'))
   return [
     { label: 'Location', value: values.location || 'Not provided' },
     { label: 'Latitude, longitude', value: values.latitude && values.longitude ? values.latitude + '°, ' + values.longitude + '°' : 'Not provided' },
     { label: 'Monthly TNB bill supplied for reference', value: entry(values.monthlyBillMyr, 'RM', t) },
-    { label: 'Monthly consumption from bills', value: values.monthlyKwh.some(text => text.trim()) ? readings.join(' · ') : 'Not provided' },
+    { label: values.provenance?.monthSources?.some(source => source !== 'bill') ? 'Monthly consumption used in the model' : 'Monthly consumption from bills', value: values.monthlyKwh.some(text => text.trim()) ? readings.join(' · ') : 'Not provided' },
     { label: 'Electricity supply', value: values.phase === 'single' ? 'Single-phase' : values.phase === 'three' ? 'Three-phase' : 'Not provided' },
     { label: 'Air-conditioning each night', value: entry(values.airconNightHours, 'hours', t) },
     { label: 'Panel tilt', value: entry(values.tiltDeg, 'degrees', t) },
@@ -61,6 +64,7 @@ export function HouseholdSummary({ values }: InputProps) {
     <section className="analysis-panel analysis-detail" aria-labelledby="submitted-heading">
       <p className="analysis-label">{t("Your inputs")}</p>
       <h2 id="submitted-heading">{t("Household and quotation")}</h2>
+      <InputAssumptions values={values} />
       <DataList items={householdFields(values, t, locale)} />
     </section>
   )
@@ -172,6 +176,7 @@ export function CalculationTransparency({ values, analysis }: AnalysisProps) {
         </div>
         <div>
           <h3>{t("Model assumptions")}</h3>
+          <InputAssumptions values={values} />
           {analysis.assumptions.length
             ? <DataList items={analysis.assumptions} />
             : <p>{t("Solar generation, TNB billing and Solar ATAP assumptions were not supplied.")}</p>}

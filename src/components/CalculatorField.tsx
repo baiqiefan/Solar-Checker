@@ -42,10 +42,11 @@ export function CalculatorField({ name, label, help, optional, error, children }
 interface AmountFieldProps extends Omit<FieldProps, 'children'> {
   value: string
   unit: string
+  describedBy?: string
   onChange: (value: string) => void
 }
 
-export function AmountField({ value, unit, onChange, ...field }: AmountFieldProps) {
+export function AmountField({ value, unit, describedBy, onChange, ...field }: AmountFieldProps) {
   const { t } = useI18n()
   return (
     <CalculatorField {...field}>
@@ -59,7 +60,7 @@ export function AmountField({ value, unit, onChange, ...field }: AmountFieldProp
           value={value}
           required={!field.optional}
           aria-invalid={Boolean(field.error)}
-          aria-describedby={[field.name + '-unit', field.error && field.name + '-error'].filter(Boolean).join(' ')}
+          aria-describedby={[field.name + '-unit', describedBy, field.error && field.name + '-error'].filter(Boolean).join(' ')}
           onChange={(event) => onChange(event.target.value)}
         />
         <span id={field.name + '-unit'} className="calc-unit">{t(unit)}</span>

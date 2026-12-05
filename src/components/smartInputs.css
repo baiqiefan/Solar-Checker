@@ -1,0 +1,64 @@
+.smart-actions, .tilt-presets, .phase-assumptions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem .8rem; }
+.smart-actions { margin: .9rem 0; }
+.calc-tools { margin: -1rem 0 1.4rem; }
+.smart-link { min-height: 2.75rem; color: var(--forest); font-weight: 600; font-size: .9rem; text-align: left; text-decoration: underline; text-underline-offset: .2rem; }
+.smart-link[aria-pressed="true"] { color: var(--accent-ink, #286248); }
+.example-notice, .input-assumptions, .claim-check { border: 1px solid var(--line); padding: .8rem 1rem; border-radius: .7rem; line-height: 1.5; overflow-wrap: anywhere; }
+.example-notice { display: flex; align-items: flex-start; gap: .65rem; background: var(--warn-surface, #faf3d9); color: var(--warn-ink, #564921); margin: 0 0 1rem; }
+.example-notice svg, .claim-check svg { flex-shrink: 0; margin-top: .15rem; }
+.input-assumptions, .claim-check { background: var(--soft-surface, #eff3ed); margin-block: .7rem; }
+.input-assumptions p + p, .claim-check p { margin: .3rem 0 0; }
+.claim-check h3 { display: flex; align-items: center; gap: .45rem; font-weight: 650; }
+.claim-equation { font-variant-numeric: tabular-nums; font-weight: 650; }
+.claim-check p:last-child, .roof-control > p, .supply-help > p, .town-finder small { color: var(--muted); font-size: .9rem; line-height: 1.5; }
+.town-finder { position: relative; }
+.town-finder > label, .roof-control legend, .tilt-slider { font-weight: 650; }
+.town-search { display: flex; align-items: center; gap: .55rem; margin-top: .4rem; padding: 0 .8rem; color: var(--forest); border: 1px solid var(--control-line, #a6b9ad); background: var(--surface, white); border-radius: .55rem; }
+.town-search input { width: 100%; min-width: 0; min-height: 3rem; }
+.town-search:focus-within { outline: 2px solid var(--forest); outline-offset: 2px; }
+.town-search input:focus { outline: none; }
+.town-results { position: absolute; z-index: 3; left: 0; right: 0; margin-top: .25rem; border: 1px solid var(--control-line, #a6b9ad); border-radius: .55rem; background: var(--surface, white); box-shadow: 0 .35rem 1rem #15281c22; }
+.town-results ul { margin: 0; padding: 0; list-style: none; max-height: 14rem; overflow-y: auto; }
+.town-results p { padding: .8rem; }
+.town-results li { display: flex; flex-wrap: wrap; align-items: center; gap: .25rem .75rem; padding: .55rem .8rem; min-height: 2.75rem; cursor: pointer; }
+.town-results li[data-active="true"], .town-results li:hover { background: var(--tint-surface, #e0eddf); }
+.town-results li[aria-selected="true"] { box-shadow: inset 3px 0 var(--accent-ink, #286248); }
+.town-results li span { color: var(--muted); }
+.town-finder .selected-town { display: flex; gap: .45rem; align-items: center; color: var(--forest); font-weight: 600; }
+.town-finder small a { text-decoration: underline; text-underline-offset: .15rem; }
+.usage-totals { display: flex; flex-wrap: wrap; gap: .4rem 1rem; margin: .8rem 0; padding: .65rem .8rem; border-radius: .5rem; background: var(--soft-surface, #eff3ed); font-size: .92rem; font-variant-numeric: tabular-nums; }
+.month-entry { min-width: 0; }
+.month-entry small { display: block; margin-top: .2rem; color: var(--muted); }
+.month-entry[data-source="average"] small, .month-entry[data-source="estimate"] small { color: var(--warn-ink, #705915); font-weight: 650; }
+.month-entry .smart-link { font-size: .82rem; }
+.roof-control { min-width: 0; border: 1px solid var(--line); border-radius: .7rem; padding: .7rem 1rem 1rem; }
+.roof-control legend { padding: 0 .35rem; }
+.roof-layout { display: grid; grid-template-columns: minmax(9rem, .8fr) minmax(0, 1.2fr); align-items: center; gap: 1rem; margin-top: .6rem; }
+.roof-fields { min-width: 0; }
+.smart-status { margin-top: .5rem; font-weight: 650; }
+.compass, .tilt-figure { width: min(100%, 13.5rem); margin: auto; }
+.compass { position: relative; aspect-ratio: 1; }
+.compass svg { width: 100%; height: 100%; }
+.compass button { position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border: 1px solid transparent; border-radius: 50%; color: var(--forest); font-size: .84rem; font-weight: 650; }
+.compass button:hover, .compass button[aria-pressed="true"], .tilt-presets button[aria-pressed="true"] { background: var(--tint-surface, #deebdf); border-color: var(--control-line, #72927e); }
+.dial-ring { fill: var(--soft-surface, #eff3ed); stroke: var(--control-line, #82968a); }
+.dial-tick, .tilt-baseline { fill: none; stroke: var(--muted); stroke-width: 2; }
+.dial-arrow, .tilt-panel { fill: var(--accent-ink, #286248); }
+.dial-pivot { fill: var(--forest); }
+.tilt-cells { fill: none; stroke: var(--paper); stroke-width: 1.3; }
+.tilt-slider { display: grid; gap: .25rem; margin-top: .65rem; font-size: .9rem; }
+.tilt-slider input { width: 100%; min-height: 2rem; accent-color: var(--accent-ink, #286248); }
+.tilt-presets { gap: .3rem; }
+.tilt-presets button { min-width: 2.75rem; min-height: 2.75rem; border: 1px solid var(--line); border-radius: .5rem; }
+.supply-help > p, .phase-assumptions { margin-top: .65rem; }
+.phase-assumptions legend { font-weight: 600; }
+.phase-assumptions label { display: inline-flex; align-items: center; gap: .4rem; min-height: 2.75rem; }
+.phase-assumptions input { accent-color: var(--accent-ink, #286248); }
+@media (max-width: 38rem) {
+  .roof-layout { grid-template-columns: minmax(0, 1fr); }
+  .tilt-figure { max-width: 10rem; }
+  .calc-tools { gap: .35rem .6rem; }
+}
+@media print {
+  .example-notice, .input-assumptions { color: #17241d; background: white; border: 1px solid #718577; break-inside: avoid; }
+}

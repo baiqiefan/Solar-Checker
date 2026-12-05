@@ -1,14 +1,18 @@
 import { useI18n } from '../lib/i18n'
 import { Check, ChevronLeft, ClipboardList } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { CalculatorReview } from '../components/CalculatorReview'
 import { HouseholdStep, QuotationStep, UsageStep } from '../components/CalculatorSteps'
+import { createExampleHousehold, hasCalculatorInputs } from '../lib/smartInputs'
+import { createCalculatorSession } from '../lib/calculatorSession'
+import InputConfirmation from '../components/InputConfirmation'
+import { SyntheticNotice } from '../components/InputProvenance'
 import { validateCalculatorStep } from '../lib/calculatorForm'
 import type { CalculatorFormValues, FormErrors } from '../lib/calculatorForm'
 
 const stages = [
-  { name: 'Household information', short: 'Household', detail: 'Have your last 12 monthly kWh readings ready for the Peninsular Malaysian home you want to assess.' },
+  { name: 'Household information', short: 'Household', detail: 'Choose your location and enter the monthly kWh readings you have.' },
   { name: 'Electricity usage', short: 'Usage', detail: 'Choose the description that comes closest to a typical day in your home.' },
   { name: 'Solar quotation', short: 'Quotation', detail: 'Use the proposed solar-only system and its price before rebates. Battery operation is outside this model.' },
   { name: 'Review your answers', short: 'Review', detail: 'Check the details below. You can edit any section before calculating the estimate.' },
@@ -16,7 +20,7 @@ const stages = [
 
 interface CalculatorPageProps {
   values: CalculatorFormValues
-  onChange: (values: CalculatorFormValues) => void
+  onChange: (values: CalculatorFormValues, step?: number) => void
   step: number
   onStepChange: (step: number) => void
   fromQuote?: boolean
@@ -26,20 +30,23 @@ interface CalculatorPageProps {
 export default function CalculatorPage({ values, onChange, step, onStepChange, onCalculate, fromQuote = false }: CalculatorPageProps) {
   const { t } = useI18n()
   const [submitting, setSubmitting] = useState(false)
+  const [replacement, setReplacement] = useState<'example' | 'clear' | null>(null)
   const [editing, setEditing] = useState(false)
   const [validatedStep, setValidatedStep] = useState<number | null>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const form = useRef<HTMLFormElement>(null)
   const previousStep = useRef(step)
+  const refocusAfterReplace = useRef(false)
   const errors = validatedStep === step ? validateCalculatorStep(step, values, t) : {}
   const stage = stages[step - 1]
 
-  useEffect(() => {
-    if (previousStep.current !== step) {
+  useLayoutEffect(() => {
+    if (previousStep.current !== step || refocusAfterReplace.current) {
       heading.current?.focus()
       previousStep.current = step
+      refocusAfterReplace.current = false
     }
-  }, [step])
+  }, [step, values])
 
   function goTo(next: number) {
     setValidatedStep(null)
@@ -75,6 +82,15 @@ export default function CalculatorPage({ values, onChange, step, onStepChange, o
     }
   }
 
+  function replaceInputs(action: 'example' | 'clear') {
+    refocusAfterReplace.current = true
+    setReplacement(null)
+    setEditing(false)
+    setValidatedStep(null)
+    if (action === 'example') onChange(createExampleHousehold(), 4)
+    else onChange(createCalculatorSession().values, 1)
+  }
+  const hasDraft = hasCalculatorInputs(values)
   const fields = { values, onChange, errors }
 
   return (
@@ -83,8 +99,20 @@ export default function CalculatorPage({ values, onChange, step, onStepChange, o
         <h1>{t("Solar Calculator")}</h1>
         <p>{t("Review your electricity use and solar quotation in four steps.")}</p>
       </div>
-      {step === 1 && <p className="calc-import-link"><a className="button button-secondary"
-        href={fromQuote ? '#quote-bill-import' : '#bill-import'}>{t("Read a TNB bill PDF")}</a></p>}
+      {values.provenance?.example && <SyntheticNotice />}
+      <div className="smart-actions calc-tools">
+        {step === 1 && <a className="button button-secondary" href={fromQuote ? '#quote-bill-import' : '#bill-import'}>{t('Read a TNB bill PDF')}</a>}
+        {!fromQuote && !values.provenance?.example && <button type="button" className="button button-secondary"
+          onClick={() => hasDraft ? setReplacement('example') : replaceInputs('example')}>{t('Try Example Data')}</button>}
+        {!fromQuote && hasDraft && <button type="button" className="smart-link" onClick={() => setReplacement('clear')}>
+          {t(values.provenance?.example ? 'Clear Example & Start My Own Analysis' : 'Start New Analysis')}</button>}
+      </div>
+      {replacement && <InputConfirmation title={t(replacement === 'example' ? 'Replace these entries with example data?' : 'Start a new analysis?')}
+        description={t(replacement === 'example'
+          ? 'The synthetic Raub household will replace this calculator draft. You can review every value before calculating.'
+          : 'This clears your calculator answers from this tab so you can enter another quotation.')}
+        confirmLabel={t(replacement === 'example' ? 'Load synthetic example' : 'Clear and start again')}
+        onCancel={() => setReplacement(null)} onConfirm={() => replaceInputs(replacement)} />}
       <div className="calc-layout">
         <aside className="calc-progress" aria-label={t("Calculator progress")}>
           <div className="calc-progress-title"><ClipboardList size={18} aria-hidden="true" /> {t("Your progress")}</div>

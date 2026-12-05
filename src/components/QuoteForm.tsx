@@ -3,6 +3,7 @@ import { useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ChevronDown, FileCheck2 } from 'lucide-react'
 import { validateQuote, type QuoteValues } from '../lib/quoteForm'
 import { AmountField, CalculatorField } from './CalculatorField'
+import ClaimCheck from './ClaimCheck'
 import './quoteForm.css'
 
 interface QuoteFormProps {
@@ -113,6 +114,8 @@ export default function QuoteForm({ values, onChange, onSubmit }: QuoteFormProps
         {amount('monthlySavingsRm', 'Claimed monthly electricity savings', 'RM', 'Copy the monthly saving stated by the installer.')}
         {amount('annualSavingsRm', 'Claimed annual electricity savings', 'RM', 'Enter the stated annual saving. Leave this blank if only a monthly saving is given.')}
         {amount('paybackYears', 'Claimed payback period', 'years', 'Payback is the time the installer says it will take for savings to cover the installation cost.')}
+        {amount('claimRebateRm', 'Stated rebate still to deduct for this claim', 'RM', 'Enter only a written rebate used in the installer’s payback claim and still included in the price above. Leave blank if already deducted. This does not change the engine’s rebate settings.')}
+        <ClaimCheck amounts={values} />
         {amount('annualGenerationKwh', 'Claimed annual solar generation', 'kWh', 'Look for the total electricity the installer expects the system to generate in one year.')}
       </OptionalSection>
       <OptionalSection title={t("Warranties and maintenance")}>

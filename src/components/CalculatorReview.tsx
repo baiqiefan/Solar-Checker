@@ -1,4 +1,7 @@
 import { useI18n } from '../lib/i18n'
+import { monthSource, sourceLabels } from '../lib/smartInputs'
+import { matchedTown } from '../lib/malaysiaTowns'
+import { InputAssumptions } from './InputProvenance'
 import { Pencil } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { months, usageOptions } from '../lib/calculatorForm'
@@ -35,12 +38,13 @@ export function CalculatorReview({ values, onEdit }: { values: CalculatorFormVal
   const usage = usageOptions.find((option) => option.value === values.daytimeUsage)
   return (
     <div className="calc-review">
+      <InputAssumptions values={values} />
       <ReviewGroup title="Household information" onEdit={() => onEdit(1)}>
-        <ReviewLine label="Location" value={t(values.location)} />
+        <ReviewLine label="Location" value={[matchedTown(values)?.name, values.location].filter((v): v is string => !!v).map(v => t(v)).join(' · ')} />
         <ReviewLine label="Monthly TNB bill" value={values.monthlyBillMyr} unit="RM" />
         <ReviewLine label="Approximate coordinates" value={values.latitude + '° N, ' + values.longitude + '° E'} />
         <div><dt>{t("Monthly consumption")}</dt><dd><details><summary>{t("View all twelve readings")}</summary><dl>{months.map((month, i) =>
-          <ReviewLine key={month} label={month} value={values.monthlyKwh[i]} unit="kWh" />)}</dl></details></dd></div>
+          <ReviewLine key={month} label={t(month) + ' · ' + t(sourceLabels[monthSource(values, i)])} value={values.monthlyKwh[i]} unit="kWh" />)}</dl></details></dd></div>
       </ReviewGroup>
       <ReviewGroup title="Electricity usage" onEdit={() => onEdit(2)}>
         <ReviewLine label="Daytime usage" value={usage && t(usage.title)} />
@@ -55,6 +59,7 @@ export function CalculatorReview({ values, onEdit }: { values: CalculatorFormVal
         <ReviewLine label="Rebate" value={values.includeRebate && t(values.includeRebate === 'yes' ? 'Model the applicable rebate' : 'Exclude rebate')} />
         <ReviewLine label="Price before rebates" value={values.quotedPriceMyr} unit="RM" />
         <ReviewLine label="Claimed monthly savings" value={values.claimedMonthlySavingsMyr} unit="RM" />
+        {values.claimRebateRm && <ReviewLine label="Stated rebate still to deduct for this claim" value={values.claimRebateRm} unit="RM" />}
         <ReviewLine label="Claimed payback" value={values.claimedPaybackYears} unit="years" />
       </ReviewGroup>
     </div>

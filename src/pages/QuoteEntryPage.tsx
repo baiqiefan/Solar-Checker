@@ -1,5 +1,6 @@
 import { useI18n } from '../lib/i18n'
 import { House, PencilLine } from 'lucide-react'
+import { SyntheticNotice } from '../components/InputProvenance'
 import QuoteForm from '../components/QuoteForm'
 import type { CalculatorSession } from '../lib/calculatorSession'
 import type { QuoteSession } from '../lib/quoteSession'
@@ -39,6 +40,7 @@ export default function QuoteEntryPage({quote, calculator, onChange, onSubmit, o
           </>}
         </div>
       </section>}
+      {(quote.exampleDerived || quote.household?.provenance?.example) && <SyntheticNotice />}
       <QuoteForm values={quote.values} onChange={onChange} onSubmit={onSubmit} />
       <div className="quotation-draft-footer">
         <p><PencilLine size={16} aria-hidden="true" /> {t("Manual entries stay in this browser tab.")}</p>

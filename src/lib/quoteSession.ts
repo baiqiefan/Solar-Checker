@@ -1,4 +1,5 @@
 import { emptyCalculatorForm, validateCalculatorStep, type CalculatorFormValues } from './calculatorForm'
+import { monthSource, restoreProvenance, sameInputSources } from './smartInputs'
 import { restoreCalculatorSession, type CalculatorSession } from './calculatorSession'
 import { emptyQuote, quoteNumber, validateQuote, type QuoteValues } from './quoteForm'
 import type { QuoteEstimate } from './quoteReview'
@@ -6,11 +7,12 @@ import type { AnalysisState } from './analysisRequest'
 
 // Keep a snapshot of the household, roof and finance settings used by this quote.
 export type Household = Omit<CalculatorFormValues,
-  'quotedSystemSizeKwp' | 'quotedPriceMyr' | 'claimedMonthlySavingsMyr' | 'claimedPaybackYears'>
+  'quotedSystemSizeKwp' | 'quotedPriceMyr' | 'claimedMonthlySavingsMyr' | 'claimedPaybackYears' | 'claimRebateRm'>
 
 export interface QuoteSession {
   values: QuoteValues
   household: Household | null
+  exampleDerived?: boolean
   generated: boolean
   calculatorDraft: CalculatorSession | null
 }
@@ -33,7 +35,8 @@ export function householdFrom(values: CalculatorFormValues): Household {
   const { location, daytimeUsage, monthlyBillMyr, monthlyUsageKwh, latitude, longitude, tiltDeg,
     azimuthDeg, monthlyKwh, phase, airconNightHours, inverterKwac, includeRebate } = values
   return { location, daytimeUsage, monthlyBillMyr, monthlyUsageKwh, latitude, longitude, tiltDeg,
-    azimuthDeg, monthlyKwh: [...monthlyKwh], phase, airconNightHours, inverterKwac, includeRebate }
+    azimuthDeg, monthlyKwh: [...monthlyKwh], phase, airconNightHours, inverterKwac, includeRebate,
+    ...(values.provenance ? { provenance: restoreProvenance(values.provenance) } : {}) }
 }
 
 export function reuseCalculator(quote: QuoteSession, calculator: CalculatorSession): QuoteSession {
@@ -44,12 +47,14 @@ export function reuseCalculator(quote: QuoteSession, calculator: CalculatorSessi
     generated: false,
     calculatorDraft: null,
     household: householdFrom(input),
+    ...(quote.exampleDerived || input.provenance?.example ? { exampleDerived: true } : {}),
     values: {
       ...current,
       systemKwp: current.systemKwp || input.quotedSystemSizeKwp,
       totalRm: current.totalRm || input.quotedPriceMyr,
       monthlySavingsRm: current.monthlySavingsRm || input.claimedMonthlySavingsMyr,
       paybackYears: current.paybackYears || input.claimedPaybackYears,
+      claimRebateRm: current.claimRebateRm || (!current.totalRm || sameAmount(current.totalRm, input.quotedPriceMyr) ? input.claimRebateRm : ''),
     },
   }
 }
@@ -63,6 +68,11 @@ export function calculatorForQuote(quote: QuoteSession, editHousehold: boolean):
     quotedPriceMyr: quote.values.totalRm,
     claimedMonthlySavingsMyr: quote.values.monthlySavingsRm,
     claimedPaybackYears: quote.values.paybackYears,
+    claimRebateRm: quote.values.claimRebateRm,
+  }
+  if (quote.exampleDerived && !values.provenance?.example) {
+    const monthSources = values.monthlyKwh.map((_, index) => monthSource(values, index))
+    values.provenance = { ...values.provenance, example: true, monthSources }
   }
   const firstInvalid = [1, 2, 3].find(n => Object.keys(validateCalculatorStep(n, values)).length > 0)
   return { values, submitted: false, step: editHousehold ? 1 : firstInvalid ?? 4 }
@@ -80,7 +90,7 @@ export function quoteMatch(quote: QuoteSession, calculator: CalculatorSession): 
   if (!home) return 'unavailable'
   const input = calculator.values
   const numericSettings = ['latitude', 'longitude', 'tiltDeg', 'azimuthDeg', 'airconNightHours', 'inverterKwac', 'monthlyBillMyr'] as const
-  if (!calculator.submitted || home.location !== input.location || home.daytimeUsage !== input.daytimeUsage
+  if (!calculator.submitted || !sameInputSources(home, input) || home.location !== input.location || home.daytimeUsage !== input.daytimeUsage
     || home.phase !== input.phase || home.includeRebate !== input.includeRebate
     || numericSettings.some(field => !sameAmount(home[field], input[field]))
     || home.monthlyKwh.length !== 12 || input.monthlyKwh.length !== 12
@@ -109,6 +119,7 @@ export function readQuoteSession(): QuoteSession {
     const values = { ...emptyQuote }
     for (const field of Object.keys(values) as (keyof QuoteValues)[]) {
       const value = saved.values[field]
+      if (field === 'claimRebateRm' && value === undefined) continue // Pre-smart-input quotations.
       if (typeof value !== 'string') return blank
       if ((field === 'batteryIncluded' || field === 'taxesIncluded' || field === 'maintenanceIncluded') && !choices.includes(value)) return blank
       values[field] = value
@@ -132,7 +143,7 @@ export function readQuoteSession(): QuoteSession {
       }
     }
     const calculatorDraft = saved.calculatorDraft ? restoreCalculatorSession(saved.calculatorDraft) : null
-    return { values, household, calculatorDraft, generated: saved.generated === true && !Object.keys(validateQuote(values)).length }
+    return { values, household, calculatorDraft, ...(saved.exampleDerived === true ? { exampleDerived: true } : {}), generated: saved.generated === true && !Object.keys(validateQuote(values)).length }
   } catch {
     return blank
   }

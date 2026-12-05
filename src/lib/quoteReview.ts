@@ -1,5 +1,6 @@
 import { localizeQuoteModelText } from './locales/quote'
 import { translator, type Translate } from './i18n'
+import { checkClaimPayback, halfUnit, paybackEvidence, withinRounding } from './claimPayback'
 import type { AnalysisState } from './analysisRequest'
 import { quoteNumber, type QuoteValues } from './quoteForm'
 import { formatMoney, formatNumber, formatPayback, type SolarAnalysis } from './solarAnalysis'
@@ -62,18 +63,6 @@ function getCosts(quote: QuoteValues): CostBreakdown {
   }
 }
 
-// A figure printed as a whole unit can have been rounded by half a unit;
-// a figure printed with two decimal places can have been rounded by 0.005.
-function halfUnit(text: string) {
-  const decimals = text.trim().split('.')[1]?.length ?? 0
-  return 0.5 * 10 ** -decimals
-}
-
-function withinRounding(actual: number, expected: number, tolerance: number) {
-  const floatError = Number.EPSILON * Math.max(1, Math.abs(actual), Math.abs(expected)) * 4
-  return Math.abs(actual - expected) <= tolerance + floatError
-}
-
 function checkFinance(q: QuoteValues, bill: number | null, costs: CostBreakdown, t: Translate): Finding[] {
   const findings: Finding[] = []
   const monthly = quoteNumber(q.monthlySavingsRm)
@@ -100,22 +89,16 @@ function checkFinance(q: QuoteValues, bill: number | null, costs: CostBreakdown,
     })
   }
 
-  if (years !== null && annual !== null && costs.total !== null && costs.total > 0) {
-    const total = costs.total
-    const tolerance = halfUnit(q.totalRm) + years * halfUnit(q.annualSavingsRm)
-      + annual * halfUnit(q.paybackYears) + halfUnit(q.annualSavingsRm) * halfUnit(q.paybackYears)
-    const equal = annual > 0 && withinRounding(total, annual * years, tolerance)
-    const evidence = annual > 0
-      ? t('{price} ÷ {annual} per year = {years} years.', { price: formatMoney(total), annual: formatMoney(annual), years: formatNumber(total / annual) })
-      : t('Quoted price: {price}. Annual savings claim: RM 0.', { price: formatMoney(total) })
+  const payback = checkClaimPayback(q)
+  if (payback) {
     findings.push({
-      category: equal ? 'Consistent' : 'Potential Inconsistency', title: 'Simple-payback arithmetic',
-      explanation: annual === 0 ? 'Zero annual savings cannot recover a positive quoted price under simple payback.'
-        : equal ? 'The payback claim agrees with price divided by stated annual savings within rounding.'
-          : 'The payback claim differs from price divided by the stated annual savings.',
-      evidence: evidence + ' ' + t('Claimed payback: {years} years.', { years: formatNumber(years) }),
+      category: payback.consistent ? 'Consistent' : 'Potential Inconsistency', title: 'Simple-payback arithmetic',
+      explanation: payback.years === null ? 'A zero savings claim gives no finite simple payback.'
+        : payback.consistent ? 'The installer’s figures agree within their stated rounding.'
+          : 'Ask which price, savings or incentives the installer used for the claimed payback.',
+      evidence: paybackEvidence(payback, t) + ' ' + t('Claimed payback: {years} years.', { years: formatNumber(payback.claimed) }),
       why: 'This checks the installer’s arithmetic assuming constant savings. Rebates, financing, changing costs or other benefits could explain a different period.',
-      question: equal ? 'Keep a record of the assumptions behind the quoted period.'
+      question: payback.consistent ? 'Keep a record of the assumptions behind the quoted period.'
         : 'Which cost, savings, rebates and other assumptions did you use to calculate the claimed payback?',
     })
   } else if (years !== null && annual === null) {

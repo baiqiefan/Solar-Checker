@@ -1,6 +1,12 @@
 import { useI18n } from '../lib/i18n'
 import { AmountField, CalculatorField } from './CalculatorField'
-import { locations, months, usageOptions } from '../lib/calculatorForm'
+import TownFinder from './TownFinder'
+import MonthlyUsage from './MonthlyUsage'
+import { BearingSelector, TiltSelector } from './RoofInputs'
+import SupplyPhase from './SupplyPhase'
+import ClaimCheck from './ClaimCheck'
+import { matchedTown } from '../lib/malaysiaTowns'
+import { locations, usageOptions } from '../lib/calculatorForm'
 import type { CalculatorFormValues, FormErrors } from '../lib/calculatorForm'
 
 interface StepProps {
@@ -10,13 +16,13 @@ interface StepProps {
 }
 
 function Selection({ name, label, help, choices, values, errors, onChange }: StepProps & {
-  name: 'phase' | 'includeRebate'; label: string; help: string; choices: [string, string][]
+  name: 'includeRebate'; label: string; help: string; choices: [string, string][]
 }) {
   const { t } = useI18n()
   return <CalculatorField name={name} label={label} help={help} error={errors[name]}>
     <select id={name} name={name} required value={values[name]} aria-invalid={!!errors[name]}
       aria-describedby={errors[name] ? name + '-error' : undefined}
-      onChange={event => onChange({ ...values, [name]: event.target.value })}>
+      onChange={event => onChange({ ...values, [name]: event.target.value as CalculatorFormValues['includeRebate'] })}>
       <option value="">{t("Choose an option")}</option>
       {choices.map(([value, text]) => <option key={value} value={value}>{t(text)}</option>)}
     </select>
@@ -27,7 +33,8 @@ export function HouseholdStep({ values, errors, onChange }: StepProps) {
   const { t } = useI18n()
   return (
     <div className="calc-fields">
-      <div className="calc-full-width">
+      <TownFinder values={values} onChange={onChange} />
+      <div>
         <CalculatorField
           name="location" label="Location in Malaysia" error={errors.location}
           help="Choose the state or federal territory where the panels would be installed."
@@ -35,7 +42,8 @@ export function HouseholdStep({ values, errors, onChange }: StepProps) {
           <select
             id="location" name="location" required value={values.location}
             aria-invalid={Boolean(errors.location)} aria-describedby={errors.location ? 'location-error' : undefined}
-            onChange={(event) => onChange({ ...values, location: event.target.value })}
+            onChange={event => onChange({ ...values, location: event.target.value,
+              ...(matchedTown(values) ? { latitude: '', longitude: '' } : {}) })}
           >
             <option value="">{t("Select a state or federal territory")}</option>
             {locations.map((location) => <option key={location} value={location}>{t(location)}</option>)}
@@ -55,14 +63,7 @@ export function HouseholdStep({ values, errors, onChange }: StepProps) {
       <AmountField name="longitude" label="Longitude" unit="° E" value={values.longitude} error={errors.longitude}
         help="Copy the second map coordinate for the same neighbourhood."
         onChange={longitude => onChange({ ...values, longitude })} />
-      <fieldset className="calc-full-width calc-months"><legend>{t("Electricity used in each month")}</legend>
-        <p>{t("Use your last 12 bills. Enter each reading under its calendar month, in kWh. A bill in RM alone cannot supply these readings.")}</p>
-        {values.monthlyUsageKwh && <p>{t("Your earlier single reading was {value} kWh. Enter it under the corresponding month.", { value: values.monthlyUsageKwh })}</p>}
-        <div className="calc-month-grid">{months.map((month, i) => <AmountField key={month}
-          name={'month' + i} label={month} unit="kWh" help={t('Use the kWh consumption shown on your {month} bill.', { month: t(month) })}
-          value={values.monthlyKwh[i]} error={errors[`month${i}`]}
-          onChange={value => onChange({ ...values, monthlyKwh: values.monthlyKwh.map((old, index) => index === i ? value : old) })} />)}</div>
-      </fieldset>
+      <MonthlyUsage {...{ values, errors, onChange }} />
     </div>
   )
 }
@@ -92,8 +93,7 @@ export function UsageStep({ values, errors, onChange }: StepProps) {
       <AmountField name="airconNightHours" label="Air conditioning per night" unit="hours"
         help="Enter typical nightly running time, from 0 to 12 hours." value={values.airconNightHours}
         error={errors.airconNightHours} onChange={airconNightHours => onChange({ ...values, airconNightHours })} />
-      <Selection {...{ values, errors, onChange }} name="phase" label="Electricity supply" help="Check your supply details or ask the installer."
-        choices={[['single', 'Single-phase'], ['three', 'Three-phase']]} />
+      <SupplyPhase values={values} onChange={onChange} error={errors.phase} />
     </div>
   )
 }
@@ -113,10 +113,8 @@ export function QuotationStep({ values, errors, onChange }: StepProps) {
         value={values.quotedPriceMyr} error={errors.quotedPriceMyr}
         onChange={(value) => onChange({ ...values, quotedPriceMyr: value })}
       />
-      <AmountField name="tiltDeg" label="Panel tilt from horizontal" unit="°" value={values.tiltDeg} error={errors.tiltDeg}
-        help="Use the planned panel angle. A flat panel is 0° and vertical is 90°." onChange={tiltDeg => onChange({ ...values, tiltDeg })} />
-      <AmountField name="azimuthDeg" label="Direction the panels face" unit="°" value={values.azimuthDeg} error={errors.azimuthDeg}
-        help="Compass bearing: north 0°, east 90°, south 180°, west 270°." onChange={azimuthDeg => onChange({ ...values, azimuthDeg })} />
+      <BearingSelector {...{ values, errors, onChange }} />
+      <TiltSelector {...{ values, errors, onChange }} />
       <AmountField name="inverterKwac" label="Inverter AC rating" unit="kW AC" optional value={values.inverterKwac} error={errors.inverterKwac}
         help="Use the inverter’s AC output rating if stated. Otherwise the engine estimates it and discloses its assumption."
         onChange={inverterKwac => onChange({ ...values, inverterKwac })} />
@@ -134,6 +132,12 @@ export function QuotationStep({ values, errors, onChange }: StepProps) {
         value={values.claimedPaybackYears} error={errors.claimedPaybackYears}
         onChange={(value) => onChange({ ...values, claimedPaybackYears: value })}
       />
+      {(values.claimedPaybackYears || values.claimedMonthlySavingsMyr || values.claimRebateRm) && <AmountField name="claimRebateRm"
+        label="Stated rebate still to deduct for this claim" unit="RM" optional value={values.claimRebateRm} error={errors.claimRebateRm}
+        help="Enter only a written rebate used in the installer’s payback claim and still included in the price above. Leave blank if already deducted. This does not change the engine’s rebate settings."
+        onChange={claimRebateRm => onChange({ ...values, claimRebateRm })} />}
+      <ClaimCheck amounts={{ totalRm: values.quotedPriceMyr, monthlySavingsRm: values.claimedMonthlySavingsMyr,
+        paybackYears: values.claimedPaybackYears, claimRebateRm: values.claimRebateRm }} />
     </div>
   )
 }
