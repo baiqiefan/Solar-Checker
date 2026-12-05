@@ -21,7 +21,7 @@ export function mapCalculatorInput(values: CalculatorFormValues): SimInput {
     const first = Object.values(errors)[0]
     if (first) throw new AnalysisFailure('missing-input', first)
   }
-  if (!values.phase || !values.daytimeUsage || !values.includeRebate || values.monthlyKwh.length !== 12) {
+  if ((values.phase !== 'single' && values.phase !== 'three') || !values.daytimeUsage || !values.includeRebate || values.monthlyKwh.length !== 12) {
     throw new AnalysisFailure('missing-input', 'Enter the electrical phase, usage pattern, rebate choice, and all twelve monthly readings.')
   }
   const claims: NonNullable<SimInput['quoteClaims']> = {}

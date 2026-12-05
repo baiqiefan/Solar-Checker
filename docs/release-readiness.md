@@ -1,6 +1,33 @@
 # Phase 7 release checks
 
-## Release status
+## Phase 7.1 smart inputs
+
+Verified on 5 December 2026 on `dev-product` with Node 24. The integration check used a separate copy of `origin/main` at `bd46a43` and the candidate product files.
+
+| Check | Result |
+| --- | --- |
+| Product-only Vitest | Baseline 154 passed and 3 engine-dependent cases skipped. Candidate 174 passed, 4 engine-dependent cases skipped, 0 failed. |
+| Integrated Vitest | Baseline 461 passed. Candidate 482 passed, 0 skipped, 0 failed. |
+| TypeScript and Vite | Product types and both production builds passed. The integrated build also checked the server TypeScript configuration. |
+| Browser regression | After building, `node tests/smart-inputs.browser.mjs` passed in a fresh Chrome profile. It covers confirmation, undo, editable estimates, language and theme persistence, roof controls and focus immediately after clearing a draft. |
+| GitHub Pages path | Chrome loaded the candidate production assets at the Pages origin through a local test override. Hash navigation and refresh passed. The root HTML, JavaScript, CSS, favicon and rooftop image also returned HTTP 200 from a local preview under `/Solar-Checker/`. |
+| Layout and access | Checked English, Simplified Chinese and Malay, light and dark themes, keyboard town selection and compass navigation. Checked widths of 360, 390, 768, 1024 and 1440 CSS pixels. Chrome touch emulation exercised a town option, compass point, supply assumption and tilt preset on a 390 px viewport. |
+| Raub example | The weather service returned HTTP 200 for the 15° tilt and 180° compass bearing. Dev A’s engine returned RM170.38/month, RM2,044.57/year and 8.89 years simple payback. The synthetic installer claims were RM300/month and five years. The generated Chinese quotation PDF retained the synthetic household label and the count of twelve synthetic months. |
+| Partial bills | A separate manual journey used test readings of 450 and 700 kWh. Confirmation filled ten months with 575 kWh each. Both dashboard summaries and the generated English quotation PDF showed two bill months, ten estimated months and the assumed supply phase. Reclassifying one estimate as a confirmed bill invalidated the old comparison even with the same numeric value. |
+
+The 27 supported town records and three out-of-coverage entries use local GeoNames data. Manual coordinates use the existing state and regional bounds checks. The product keeps source labels in the browser tab and passes the existing inputs to the engine. This release uses the existing public weather service and manual document path. The backend owner’s ILMU verification is still tracked in [issue 13](https://github.com/baiqiefan/Solar-Checker/issues/13).
+
+### Files in Phase 7.1
+
+| Directory | Added | Updated |
+| --- | --- | --- |
+| Root and `docs/` | | `README.md`, `docs/dashboard-engine-integration.md`, `docs/release-readiness.md` |
+| `src/` and `src/pages/` | | `App.tsx`, `CalculatorPage.tsx`, `HomePage.tsx`, `QuoteEntryPage.tsx`, `QuoteReportPage.tsx`, `ResultsPage.tsx` |
+| `src/components/` | `TownFinder.tsx`, `MonthlyUsage.tsx`, `RoofInputs.tsx`, `SupplyPhase.tsx`, `ClaimCheck.tsx`, `InputConfirmation.tsx`, `InputProvenance.tsx`, `smartInputs.css` | `CalculatorField.tsx`, `CalculatorSteps.tsx`, `CalculatorReview.tsx`, `AnalysisDetails.tsx`, `QuoteForm.tsx` |
+| `src/lib/` | `malaysiaTowns.ts`, `smartInputs.ts`, `claimPayback.ts`, `locales/smartInputs.ts` | `calculatorForm.ts`, `calculatorSession.ts`, `documentMapping.ts`, `i18n.tsx`, `mapCalculatorInput.ts`, `quoteForm.ts`, `quoteReview.ts`, `quoteSession.ts` |
+| `tests/` | `product/smartInputs.test.tsx`, `product/smartInputsEngine.test.ts`, `smart-inputs.browser.mjs` | |
+
+## Phase 7 release status
 
 Ready for supervised manual household testing. The language and theme changes are a local release candidate. The published ILMU flow still requires backend-owner action. No real household participated in this QA run.
 

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { PreferencesProvider, useI18n } from './lib/i18n'
+import { hasCalculatorInputs } from './lib/smartInputs'
 import SiteHeader from './components/SiteHeader'
 import HomePage from './pages/HomePage'
 import QuoteCheckerPage from './pages/QuoteCheckerPage'
@@ -119,7 +120,7 @@ function Application({ onClearTab }: { onClearTab: () => void }) {
     page = <>
       {fromQuote && <div className="wrap quotation-return"><a href={quote.generated ? '#quote-report' : '#quote-entry'}>{t('Back to quotation')}</a></div>}
       <CalculatorPage key={route} values={calculator.values} step={calculator.step} fromQuote={fromQuote}
-        onChange={values => updateCalculator({ ...calculator, values, submitted: false })}
+        onChange={(values, nextStep) => updateCalculator({ values, step: nextStep ?? calculator.step, submitted: false })}
         onStepChange={step => updateCalculator({ ...calculator, step })}
         onCalculate={finishCalculator} />
     </>
@@ -143,7 +144,7 @@ function Application({ onClearTab }: { onClearTab: () => void }) {
       }}
       onClear={() => { setClearAll(false); clearDialog.current?.showModal() }} />
   } else if (route === '#quote-report') {
-    page = <QuoteReportPage values={quote.values} estimate={quoteEstimate(match, analysis.state, showExample)}
+    page = <QuoteReportPage values={quote.values} household={quote.household} exampleDerived={quote.exampleDerived} estimate={quoteEstimate(match, analysis.state, showExample)}
       monthlyBillRm={quote.household ? quoteNumber(quote.household.monthlyBillMyr) : null}
       demoAvailable={match === 'matched' && analysis.state.status === 'ready' && analysis.state.analysis.source === 'demo'}
       onRetry={analysis.retry} onToggleDemo={() => setShowExample(current => !current)}
@@ -153,7 +154,7 @@ function Application({ onClearTab }: { onClearTab: () => void }) {
   } else if (route === '#quote-checker') {
     page = <QuoteCheckerPage hasDraft={hasQuoteDraft(quote)} hasReport={quote.generated} />
   } else {
-    page = <HomePage />
+    page = <HomePage resume={hasCalculatorInputs(session.values)} />
   }
 
   return (

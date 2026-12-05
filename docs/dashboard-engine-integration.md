@@ -6,14 +6,16 @@ The calculator calls the real engine when the build includes Dev A’s `src/engi
 
 | Entry | Mapping |
 | --- | --- |
-| State or territory and map coordinates | The state checks Peninsular Malaysia coverage. Latitude and longitude become `lat` and `lon` in decimal degrees. Only the weather request rounds them to two decimals. |
-| Electricity usage | Enter twelve actual monthly readings in kWh. `monthlyKwh[0..11]` runs January through December. The engine fits an hourly load profile to those readings. An optional recent bill in RM provides a separate reference for quotation checks. |
+| State or territory and map coordinates | The state checks Peninsular Malaysia coverage. Town lookup supplies editable approximate coordinates from GeoNames. Latitude and longitude become `lat` and `lon` in decimal degrees. Only the weather request rounds them to two decimals. |
+| Electricity usage | Enter the available monthly bills in kWh. Users may explicitly fill empty months with the mean of valid bill readings. Estimated and synthetic months retain their source labels throughout review and reporting. `monthlyKwh[0..11]` runs January through December. The engine fits an hourly load profile to those readings. An optional recent bill in RM provides a separate reference for quotation checks. |
 | Daytime usage and night cooling | Out on weekdays → `out_weekdays`, work from home → `work_from_home`, home throughout the day → `home_all_day`. `airconNightHours` accepts 0–12 hours. Older drafts retain their available entries and prompt for the new required fields. |
-| Supply and equipment | Supply becomes `phase` (single or three phase). DC panel capacity becomes `systemKwp`. An optional AC inverter rating becomes `inverterKwac`. The engine discloses its estimated rating when the installer omits it. |
-| Roof geometry | `tiltDeg` is degrees from horizontal, 0–90. `azimuthDeg` is degrees clockwise from north, from 0 up to 360 exclusive. The weather request rounds both to whole degrees. |
+| Supply and equipment | A confirmed or explicitly assumed supply becomes `phase` (single or three phase). An unknown choice blocks calculation. The product records any assumption. DC panel capacity becomes `systemKwp`. An optional AC inverter rating becomes `inverterKwac`. The engine discloses its estimated rating when the installer omits it. |
+| Roof geometry | `tiltDeg` is degrees from horizontal, 0–90. `azimuthDeg` is degrees clockwise from north, from 0 up to 360 exclusive. The weather request rounds both to whole degrees. Compass presets, manual bearing and the tilt controls use these same conventions. The solar backend converts the compass bearing to PVGIS aspect. |
 | Installation and rebate | Enter the gross, pre-rebate price in RM as `systemPriceRm`. `includeRebate` records the homeowner’s choice. Confirm a gross price with the installer if the quotation already deducts a rebate. Eligibility requires separate verification. |
-| Installer claims | Optional monthly savings and payback become `quoteClaims.monthlySavingsRm` and `quoteClaims.paybackYears`. The quotation report can also compare stated annual savings and annual generation with the linked estimate. |
+| Installer claims | Optional monthly savings and payback become `quoteClaims.monthlySavingsRm` and `quoteClaims.paybackYears`. The quotation report can also compare stated annual savings and annual generation with the linked estimate. The live installer arithmetic check and report share the same rounding comparison and apply any explicitly entered outstanding claim rebate once. |
 | Financial assumptions | The form leaves `finance` unspecified. The engine supplies the applicable defaults and discloses assumptions, dates, limitations and sources. |
+
+The product stores source labels alongside the tab’s calculator draft and linked quote. Only the mapped engine fields go to `runEngine`. Twelve synthetic demo months follow the same calculation path as twelve completed household months. The review and reports retain the synthetic label.
 
 ## Engine to interface
 

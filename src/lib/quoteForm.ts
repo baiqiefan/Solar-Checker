@@ -18,6 +18,7 @@ export const emptyQuote = {
   taxesIncluded: 'unknown',
   monthlySavingsRm: '',
   annualSavingsRm: '',
+  claimRebateRm: '',
   paybackYears: '',
   annualGenerationKwh: '',
   productWarrantyYears: '',
@@ -43,7 +44,7 @@ const requiredAmounts = ['systemKwp', 'totalRm'] as const
 const positiveAmounts = new Set<keyof QuoteValues>([...requiredAmounts, 'panelCount', 'panelWp', 'batteryKwh', 'paybackYears'])
 const numericFields = [
   ...requiredAmounts, 'panelCount', 'panelWp', 'batteryKwh', 'panelCostRm', 'inverterCostRm',
-  'labourCostRm', 'batteryCostRm', 'otherFeesRm', 'monthlySavingsRm', 'annualSavingsRm',
+  'labourCostRm', 'batteryCostRm', 'otherFeesRm', 'monthlySavingsRm', 'annualSavingsRm', 'claimRebateRm',
   'paybackYears', 'annualGenerationKwh', 'productWarrantyYears', 'performanceWarrantyYears',
   'inverterWarrantyYears', 'workmanshipWarrantyYears', 'annualMaintenanceRm',
 ] as const
@@ -71,6 +72,9 @@ export function validateQuote(values: QuoteValues): QuoteErrors {
     } else if (name === 'panelCount' && !Number.isInteger(number)) {
       errors[name] = 'Enter a whole number.'
     }
+  }
+  if ((quoteNumber(values.claimRebateRm) ?? 0) > (quoteNumber(values.totalRm) ?? Infinity)) {
+    errors.claimRebateRm = 'The stated rebate cannot exceed the installation price.'
   }
   for (const name of ['batteryIncluded', 'taxesIncluded', 'maintenanceIncluded'] as const) {
     if (!['yes', 'no', 'unknown'].includes(values[name])) errors[name] = 'Choose Yes, No or Unknown.'

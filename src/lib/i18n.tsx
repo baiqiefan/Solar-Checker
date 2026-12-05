@@ -3,12 +3,13 @@ import { shellMessages } from './locales/shell'
 import { calculatorMessages } from './locales/calculator'
 import { documentMessages } from './locales/document'
 import { quoteMessages } from './locales/quote'
+import { smartInputMessages } from './locales/smartInputs'
 
 export type Language = 'en' | 'zh' | 'ms'
 type Theme = 'light' | 'dark'
 export type Translate = (message: string, values?: Record<string, string | number>) => string
 export const locales = { en: 'en-MY', zh: 'zh-Hans-MY', ms: 'ms-MY' } as const
-const messages: Record<string, readonly [string, string]> = Object.assign(Object.create(null), shellMessages, calculatorMessages, documentMessages, quoteMessages)
+const messages: Record<string, readonly [string, string]> = Object.assign(Object.create(null), shellMessages, calculatorMessages, documentMessages, quoteMessages, smartInputMessages)
 const languageKey = 'solar-checker:language'
 const themeKey = 'solar-checker:theme'
 const darkQuery = '(prefers-color-scheme: dark)'

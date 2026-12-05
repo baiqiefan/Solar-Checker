@@ -5,6 +5,7 @@ import BillComparisonChart from '../charts/BillComparisonChart'
 import EnergyBreakdown from '../charts/EnergyBreakdown'
 import PaybackProjection from '../charts/PaybackProjection'
 import { BeforeYouDecide, CalculationTransparency, HouseholdSummary, InstallerClaims } from '../components/AnalysisDetails'
+import { SyntheticNotice } from '../components/InputProvenance'
 import FinancialMetrics from '../components/FinancialMetrics'
 import type { AnalysisState } from '../lib/analysisRequest'
 import type { CalculatorFormValues } from '../lib/calculatorForm'
@@ -62,10 +63,11 @@ export function AnalysisView({ values, state, onReview, onStartNew, onRetry }: R
         </div>
         <div className="analysis-actions">
           <button className="button button-secondary" onClick={onReview} type="button"><PencilLine size={16} aria-hidden="true" />{t("Review my inputs")}</button>
-          <button className="analysis-new" onClick={() => confirmNew.current?.showModal()} type="button"><Plus size={17} aria-hidden="true" />{t("New analysis")}</button>
+          <button className="analysis-new" onClick={() => confirmNew.current?.showModal()} type="button"><Plus size={17} aria-hidden="true" />{t(values.provenance?.example ? 'Clear Example & Start My Own Analysis' : 'New analysis')}</button>
         </div>
       </header>
 
+      {values.provenance?.example && <SyntheticNotice />}
       {state.status === 'ready' ? (
         <div className="analysis-body">
           {state.analysis.source === 'demo' ? (

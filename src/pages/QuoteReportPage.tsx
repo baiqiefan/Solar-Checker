@@ -6,13 +6,16 @@ import { CheckCircle2, ChevronDown, CircleHelp, ClipboardList, Copy, FileQuestio
 import QuoteCostChart from '../charts/QuoteCostChart'
 import { quoteNumber, type QuoteValues } from '../lib/quoteForm'
 import { reviewQuote, type Finding, type QuoteEstimate } from '../lib/quoteReview'
-import { supportsQuoteComparison } from '../lib/quoteSession'
+import { InputAssumptions, SyntheticNotice } from '../components/InputProvenance'
+import { supportsQuoteComparison, type Household } from '../lib/quoteSession'
 import { DEMO_LABEL, formatMoney, formatNumber } from '../lib/solarAnalysis'
 import './quoteReport.css'
 
 interface ReportProps {
   values: QuoteValues
   estimate: QuoteEstimate
+  household?: Household | null
+  exampleDerived?: boolean
   monthlyBillRm: number | null
   onEdit: () => void
   onCalculate: () => void
@@ -139,7 +142,7 @@ function estimateMessage(estimate: QuoteEstimate) {
   }
 }
 
-export default function QuoteReportPage({ values, estimate, monthlyBillRm, onEdit, onCalculate, onClear, onRetry, demoAvailable, onToggleDemo }: ReportProps) {
+export default function QuoteReportPage({ values, estimate, monthlyBillRm, household, exampleDerived, onEdit, onCalculate, onClear, onRetry, demoAvailable, onToggleDemo }: ReportProps) {
   const { t, locale } = useI18n()
   const displayValue = (raw: string, unit?: string) => displayQuoteValue(t, raw, unit)
   const review = reviewQuote(values, monthlyBillRm, estimate, t)
@@ -171,6 +174,7 @@ export default function QuoteReportPage({ values, estimate, monthlyBillRm, onEdi
         </div>
       </header>
 
+      {(exampleDerived || household?.provenance?.example) && <SyntheticNotice />}
       <section className="qr-overview qr-section" aria-labelledby="quote-overview-heading">
         <h2 id="quote-overview-heading">{t("Quotation summary")}</h2>
         <p>{priorities.length ? t('The checks found {summary}.', { summary: new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' }).format(priorities.map(String)) })
@@ -245,6 +249,7 @@ export default function QuoteReportPage({ values, estimate, monthlyBillRm, onEdi
       <section className="qr-section" aria-labelledby="quote-method-heading">
         <h2 id="quote-method-heading">{t("Assumptions and limitations")}</h2>
         <p className="qr-description">{t("The review checks arithmetic and completeness in your entries. A simple payback check compares the stated price with the installer’s annual savings. Financing, rebates and later costs may change that comparison.")}</p>
+        {household && <InputAssumptions values={household} />}
         {analysis && <div className="qr-model-notes">
           {analysis.assumptions.length > 0 && <DataRows rows={analysis.assumptions.map(a => [localizeEngineText(a.label, t), localizeEngineText(a.value, t)])} />}
           {analysis.sources.length > 0 && <p><strong>{t("Data sources")}</strong> · {analysis.sources.map(source => localizeEngineText(source, t)).join(', ')}</p>}

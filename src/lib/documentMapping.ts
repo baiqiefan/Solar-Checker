@@ -1,3 +1,5 @@
+import { changeMonth, monthSource } from './smartInputs'
+import { matchedTown } from './malaysiaTowns'
 import type { CalculatorFormValues } from './calculatorForm'
 import { fieldDefinitions, validFieldValue, type DocumentType } from './documentExtraction'
 import { emptyQuote, validateQuote, type QuoteValues } from './quoteForm'
@@ -17,7 +19,13 @@ function validateSelection(type: DocumentType, selected: Record<string, string>)
 export function buildBillPatch(values: CalculatorFormValues, selected: Record<string, string>): Partial<CalculatorFormValues> {
   validateSelection('bill', selected)
   const patch: Partial<CalculatorFormValues> = {}
-  if (selected.location) patch.location = selected.location.trim()
+  if (selected.location) {
+    patch.location = selected.location.trim()
+    if (patch.location !== values.location && matchedTown(values)) {
+      patch.latitude = ''
+      patch.longitude = ''
+    }
+  }
   if (!selected.currentKwh && !selected.currentChargesRm) return patch
   const {periodStart, periodEnd, billingMonth} = selected
   if (!periodStart || !periodEnd || !billingMonth) throw new Error('Confirm the billing month and both period dates to use current charges or consumption.')
@@ -28,7 +36,9 @@ export function buildBillPatch(values: CalculatorFormValues, selected: Record<st
   if (selected.currentChargesRm) patch.monthlyBillMyr = selected.currentChargesRm.trim()
   if (selected.currentKwh) {
     const monthIndex = Number(billingMonth.slice(5)) - 1
-    patch.monthlyKwh = values.monthlyKwh.map((v, i) => i === monthIndex ? selected.currentKwh.trim() : v)
+    const updated = changeMonth(values, monthIndex, selected.currentKwh.trim(), true)
+    patch.monthlyKwh = updated.monthlyKwh
+    if (monthSource(values, monthIndex) !== 'bill') patch.provenance = updated.provenance
   }
   return patch
 }
