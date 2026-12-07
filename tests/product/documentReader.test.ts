@@ -4,7 +4,7 @@ import { DOCUMENT_LIMITS, redactDocumentText } from '../../src/lib/documentPriva
 
 const signal = () => new AbortController().signal
 const file = (content: BlobPart, name = 'synthetic.pdf', type = 'application/pdf') => new File([content], name, {type})
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs() })
 
 describe('local document boundary', () => {
   it('refuses empty, oversized, unsupported and incorrectly labeled documents before transmission', async () => {
@@ -42,6 +42,7 @@ describe('local document boundary', () => {
 
   it('sends only reviewed redacted text to the separate backend and permits an explicit retry', async () => {
     vi.stubGlobal('window', {location: new URL('https://baiqiefan.github.io/Solar-Checker/')})
+    vi.stubEnv('VITE_DOCUMENT_API_ORIGIN', '')
     const fetcher = vi.fn()
       .mockResolvedValueOnce(Response.json({code:'rate_limited'}, {status:429}))
       .mockResolvedValueOnce(Response.json({documentType:'quote', packages:[{label:'Document',fields:[
@@ -54,9 +55,35 @@ describe('local document boundary', () => {
     expect(result.packages[0].fields.find(f => f.id === 'systemKwp')?.value).toBe('5')
     const [target, options] = fetcher.mock.calls[1]
     expect(new URL(target).pathname).toBe('/api/parse')
-    expect(new URL(target).hostname).toBe('solar-checker-five.vercel.app')
+    expect(new URL(target).hostname).toBe('solar-checker-ilmu-backend.vercel.app')
     expect(options.credentials).toBe('omit')
     expect(JSON.parse(options.body)).toEqual({documentType:'quote',pages:[{page:1,text:'Solar array 5 kWp'}],consent:true})
+  })
+
+  it.each([
+    ['https://baiqiefan.github.io/Solar-Checker/', 'https://documents.example', 'https://documents.example'],
+    ['https://baiqiefan.github.io/Solar-Checker/', '', 'https://solar-checker-ilmu-backend.vercel.app'],
+    ['http://localhost:5173/', '', 'http://localhost:3000'],
+    ['http://127.0.0.1:4173/', '', 'http://127.0.0.1:3000'],
+  ])('selects a document service independently of the solar origin at %s (%s)', async (site, documents, expected) => {
+    vi.stubGlobal('window', {location: new URL(site)})
+    vi.stubEnv('VITE_API_ORIGIN', 'https://weather.example')
+    vi.stubEnv('VITE_DOCUMENT_API_ORIGIN', documents)
+    const fetcher = vi.fn().mockResolvedValue(Response.json({code:'service_unavailable'}, {status:503}))
+    vi.stubGlobal('fetch', fetcher)
+    await expect(extractDocument('bill', [{page:1,text:'Current charges RM110.40'}], signal(), true)).rejects.toThrow(/unavailable/i)
+    expect(String(fetcher.mock.calls[0][0])).toBe(expected + '/api/parse')
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it.each(['http://localhost:3000', 'https://name:password@documents.example', 'https://documents.example/path',
+    'https://documents.example/?query=1', 'https://documents.example/#section', 'invalid'])('rejects an invalid production document origin before sending text (%s)', async origin => {
+    vi.stubGlobal('window', {location: new URL('https://baiqiefan.github.io/Solar-Checker/')})
+    vi.stubEnv('VITE_DOCUMENT_API_ORIGIN', origin)
+    const fetcher = vi.fn()
+    vi.stubGlobal('fetch', fetcher)
+    await expect(extractDocument('bill', [{page:1,text:'Current charges RM110.40'}], signal(), true)).rejects.toThrow(/unavailable/i)
+    expect(fetcher).not.toHaveBeenCalled()
   })
 
   it('treats HTML fallbacks, malformed responses and aborted requests as failures', async () => {

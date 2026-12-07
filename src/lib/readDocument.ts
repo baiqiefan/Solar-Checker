@@ -87,9 +87,12 @@ const errorText: Record<string, string> = {
   service_unavailable: 'Document extraction is unavailable. Your manual entries are still here.',
 }
 
+const publicDocumentOrigin = 'https://solar-checker-ilmu-backend.vercel.app'
+
 function parseEndpoint(): URL {
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname)
-  const configured = import.meta.env.VITE_API_ORIGIN?.trim() || (local ? 'http://' + window.location.hostname + ':3000' : 'https://solar-checker-five.vercel.app')
+  const configured = import.meta.env.VITE_DOCUMENT_API_ORIGIN?.trim()
+    || (local ? 'http://' + window.location.hostname + ':3000' : publicDocumentOrigin)
   let url: URL
   try { url = new URL(configured) } catch { throw new DocumentError(errorText.service_unavailable) }
   const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)

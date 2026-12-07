@@ -15,25 +15,50 @@ ILMU reads explicitly printed fields. The user sees source excerpts, page number
 
 The client and server validate allowed fields, units and excerpts. This checks whether a value can be traced to the submitted text. A homeowner must still check that the model understood the document. The calculation engine on `main` continues to own savings, payback, tariffs and solar policy. [Engine and dashboard integration](dashboard-engine-integration.md)
 
-## Backend and local testing
+## Production services
 
-`api/parse.ts` is a Web Request/Response Vercel Function, following the existing `api/solar.ts` architecture. The production browser calls the separate Vercel backend. Use Node 24 and a checkout containing the integrated backend and frontend.
+| Feature | Public endpoint | Optional Pages build variable |
+| --- | --- | --- |
+| Bill and quotation extraction | `https://solar-checker-ilmu-backend.vercel.app/api/parse` | `VITE_DOCUMENT_API_ORIGIN` |
+| PVGIS weather for the calculator | `https://solar-checker-five.vercel.app/api/solar` | `VITE_API_ORIGIN` |
 
-1. In the existing backend project, configure **Settings → Environment Variables → ILMU_API_KEY** with an application API key authorized for the PAYG text model. For local testing, set it only in the backend process or its ignored local environment file. The checked-in `.env.example` contains names only. `ILMU_BASE_URL` and `ILMU_MODEL` can be left unset. Their supported values are `https://api.ilmu.ai/v1` and `ilmu-mini-v3.3`.
-2. From the repository root use `npm ci`. Run the backend using `vercel dev --listen 3000` against the existing project. For the frontend run `npm run dev` in another terminal, or `npm run build` and `npm run preview`. Open the Vite development root, or `http://localhost:4173/Solar-Checker/` for the Pages-style preview. The local document client defaults to the backend on port 3000 on the same loopback hostname. Local origins on ports 5173, 4173 and 3000 are allowed in non-production backend environments.
-3. The deployed Pages build uses `https://solar-checker-five.vercel.app` by default. Only if the team changes backend host, set the public origin in the existing Actions repository variable `VITE_API_ORIGIN` and rebuild. It also configures the solar service. Leave all credentials on the backend.
-4. When the team authorizes release, deploy the integrated backend to that existing Vercel project and the frontend through the existing main-only Pages workflow. CORS must allow the exact origin `https://baiqiefan.github.io`. The JSON request uses a preflight. The owner’s open deployment tasks and verification results belong in [GitHub issue #13](https://github.com/baiqiefan/Solar-Checker/issues/13).
+The frontend has both production origins built in. To override either service, use a public HTTPS origin without a path under **GitHub Settings → Secrets and variables → Actions → Variables** and rebuild the site. Each backend allows the Pages origin `https://baiqiefan.github.io`. The document endpoint accepts `POST` and answers the browser's `OPTIONS` preflight.
 
-The backend uses bearer authentication with `POST /v1/chat/completions` and `response_format: {"type":"json_object"}`. It restricts the credential destination, model, prompt and request shape. The documented text model has a 200,000-token context; the application caps output at 4,096 tokens and allows one 45-second upstream request per attempt. ILMU also documents multimodal input. This implementation sends only locally reviewed text. An ILMUcode coding allowance does not establish account access to the PAYG text service. [ILMU API overview](https://docs.ilmu.ai/docs/getting-started/overview) · [JSON output](https://docs.ilmu.ai/docs/api/structured-outputs) · [Vision API](https://docs.ilmu.ai/docs/capabilities/vision)
+### Server-side key and usage controls
 
-`POST /api/parse` accepts `{documentType, pages, consent: true}`. Each page has a one-based number and text. Success returns the document type and packages containing fields, units, evidence, source pages and review statuses. The backend rejects unreadable input, payloads over 64 KiB, and unsupported content types. It bounds response bytes, concurrency, repeated in-flight content, and requests per client and per warm instance. Counters reset on cold starts. Configure production-wide limits and an ILMU spend cap appropriate to the team's account before sharing the paid endpoint publicly. Error responses carry a short code. The app never substitutes fake extraction results.
+The independent Vercel project is `solar-checker-ilmu-backend` in the `otulptanhaowen-8440` workspace. In its **Settings → Environment Variables**, the owner sets `ILMU_API_KEY` as a **Sensitive** variable for **Production**. After saving or rotating a key, deploy a new Production version for it to take effect. Keep the secret out of frontend variables, shell commands and issue reports. [Project environment settings](https://vercel.com/otulptanhaowen-8440/solar-checker-ilmu-backend/settings/environment-variables) · [Vercel sensitive variables](https://vercel.com/docs/environment-variables/sensitive-environment-variables)
 
-## Two-minute demonstration
+The handler calls `POST https://api.ilmu.ai/v1/chat/completions` with server-side bearer authentication, model `ilmu-mini-v3.3`, JSON output, a 4,096-token output cap and a 45-second upstream timeout. Leave `ILMU_BASE_URL` and `ILMU_MODEL` unset to use these pinned values. The request carries `X-ILMU-No-Capture: true` to opt out of ILMU prompt and response content logging. Usage metadata can still be recorded. [ILMU API and model](https://docs.ilmu.ai/docs/getting-started/overview) · [JSON output](https://docs.ilmu.ai/docs/api/structured-outputs) · [Request logging](https://docs.ilmu.ai/docs/platform/request-logging)
 
-Use synthetic documents. A simple bill can contain “Billing period 01 July 2026 to 31 July 2026”, “Billing month July 2026”, “Current consumption 700 kWh”, “Current charges RM300” and “Outstanding balance RM40”. A simple quotation can contain “Installer: Example Solar Sdn Bhd”, “Solar array 5 kWp”, “10 panels of 500 Wp” and “Total price RM20,000”.
+The enabled Vercel Firewall rule **Limit document extraction** allows four `POST /api/parse` requests per IP per 10-minute fixed window per region, then returns 429. The handler also limits concurrent requests to two per warm instance, rejects identical in-flight submissions per client and caps attempts at 48 per day per warm instance. Cold starts reset those local counters. CORS restricts browsers by origin. The endpoint is public and relies on the firewall and provider credit controls to limit usage. The owner confirmed a finite prepaid ILMU budget for the two release tests. Review the remaining credit and any top-up settings in **ILMU Console → Settings → Billing** before authorizing more paid tests. [Vercel WAF rate limits](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting) · [ILMU usage and billing](https://docs.ilmu.ai/docs/admin/usage-cost)
 
-1. Read the bill and inspect the text before allowing ILMU processing. Confirm July's consumption and current charges. Check that the outstanding balance did not populate the monthly charge. Complete the other household inputs using a prepared synthetic scenario.
-2. Read the quote. Correct a field, leave an existing conflicting value unchecked, then confirm which figures to import. Review the completed form, link the household and generate the comparison using the existing calculation engine.
-3. If live model access is unavailable, show manual entry and the service error. Test fixtures belong to automated checks and must not be presented as a live ILMU demonstration.
+The function accepts JSON with `documentType`, ordered `pages` and explicit `consent: true`. It bounds the request body at 64 KiB and the upstream response at 96 KiB. It validates returned fields against their source pages. For a new 503, inspect this project's **Logs** for the request time. `ilmu.parse.missing_key` means the deployment lacks a key, `configuration_mismatch` points to a pinned model or URL mismatch, and `provider_http` includes the upstream status. Check key access for 401/403 and the prepaid balance for 402. `transport_failed` indicates a connection failure. Share only the time, status and diagnostic code. Manual entry is available throughout.
 
-In Phase 6 the endpoint returned HTTP 404. In Phase 7 Chrome opened a synthetic bill and quotation on the published Pages site. Both preflights returned 204 with the expected origin and both consented POST requests returned 503. Manual entry opened in each case. The backend owner should verify the production ILMU configuration, account and provider status, then repeat the two-document test. Successful real extraction and field accuracy remain pending. The UI language selection preserves the original document text. [Latest verification and owner actions](https://github.com/baiqiefan/Solar-Checker/issues/13#issuecomment-7418158723)
+### Reproduce the backend deployment
+
+Use Node 24 and install the lockfile dependencies with `npm ci`. The preparation script compiles the existing parse handler, ILMU client, extraction schema, redaction helper and two form modules into a fresh temporary directory. The six JavaScript modules use Node built-ins. A minimal package manifest, Vercel configuration and robots file complete the nine-file upload. The stage excludes the frontend, solar function, documents and environment files.
+
+Use PowerShell from the repository root with an authenticated Vercel CLI.
+
+```powershell
+vercel.cmd whoami
+$stage = (node deployment/prepare-ilmu.mjs | Select-Object -Last 1)
+vercel.cmd link --cwd $stage --scope otulptanhaowen-8440 --project solar-checker-ilmu-backend
+vercel.cmd deploy --cwd $stage --scope otulptanhaowen-8440 --dry --json
+```
+
+Verify the linked project, Node 24.x, the nine-file list, the production secret and the active firewall rule. For an authorized release, run `vercel.cmd deploy --cwd $stage --scope otulptanhaowen-8440 --prod`. Use the stable production alias for the frontend. The backend CLI release and the main-only GitHub Pages release are independent. [Vercel deployment CLI](https://vercel.com/docs/cli/deploy)
+
+For local development, start `vercel.cmd dev --cwd $stage --listen 3000` from the linked document stage. Run `npm run dev` from the repository in a second terminal. The document reader on localhost defaults to the same loopback hostname on port 3000. The development backend allows localhost or 127.0.0.1 on ports 5173, 4173 and 3000. A local process without a development key exercises the unavailable and manual paths. Use a separately budgeted development key if a local test needs real model access.
+
+## Demonstration and release verification
+
+Use two selectable-text, synthetic PDFs. The TNB sample covers 1–31 July 2026 and prints July 2026, 321 kWh, current charges RM110.40, outstanding balance RM30.00 and total payable RM140.40. The quotation prints a 5 kWp solar array and a total installation price of RM20,000.
+
+1. Open **Read a TNB bill PDF**, inspect the redacted preview and give consent. Check all three amounts separately. Click **Confirm & Use This Information** and verify July has 321 kWh and the recent bill is RM110.40.
+2. Repeat in **Read a quotation PDF**. Check 5 kWp and RM20,000 in the review and then in the editable form after confirmation. Both forms also support manual entry when extraction is unavailable.
+3. After the approved frontend release, open the published Pages site in a fresh tab and repeat both tests with an approved ILMU budget. Record the release revision, backend hostname, HTTP statuses, observed values and confirmation behavior in issue #13. Keep PDFs and credentials out of the issue. Close it after both published-site checks pass. [Published site](https://baiqiefan.github.io/Solar-Checker/) · [Issue #13](https://github.com/baiqiefan/Solar-Checker/issues/13)
+
+On 7 December 2026 the independent Production function answered the Pages preflight with **204** and denied an unrelated origin with **403**. Chrome loaded candidate frontend assets under the Pages origin and sent two real requests to that Production function. Both returned **200** with all seven requested values correct, and each form updated only after confirmation. A separate local missing-key test returned **503** for each document and both manual forms remained usable. The existing Raub PVGIS request returned **200** with 8,760 hourly values.
+
+On 7 December the public Pages site still served a document reader pointing to the teammate's backend, where both synthetic requests had returned **503** in Phase 7. The next Pages release needs a fresh two-document check from the published URL. [Earlier Pages verification](https://github.com/baiqiefan/Solar-Checker/issues/13#issuecomment-7418158723)

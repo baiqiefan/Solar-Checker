@@ -58,8 +58,15 @@ export function configuredKey(): string {
   const key = process.env.ILMU_API_KEY?.trim()
   // Pin the credential destination and model. Neither request data nor an accidental
   // URL override can direct this server to forward a private key to another host.
-  if (!key || (process.env.ILMU_BASE_URL && process.env.ILMU_BASE_URL.replace(/\/$/, '') !== baseUrl)
-      || (process.env.ILMU_MODEL && process.env.ILMU_MODEL !== model)) throw new ParseError('service_unavailable', 503)
+  if (!key) {
+    if (process.env.VERCEL_ENV === 'production') console.warn('ilmu.parse.missing_key')
+    throw new ParseError('service_unavailable', 503)
+  }
+  if ((process.env.ILMU_BASE_URL && process.env.ILMU_BASE_URL.replace(/\/$/, '') !== baseUrl)
+      || (process.env.ILMU_MODEL && process.env.ILMU_MODEL !== model)) {
+    if (process.env.VERCEL_ENV === 'production') console.warn('ilmu.parse.configuration_mismatch')
+    throw new ParseError('service_unavailable', 503)
+  }
   return key
 }
 
@@ -70,7 +77,7 @@ export async function extractWithIlmu(type: DocumentType, pages: DocumentPage[],
   try {
     const response = await fetch(baseUrl + '/chat/completions', {
       method: 'POST', signal, redirect: 'error', cache: 'no-store',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key, 'X-ILMU-No-Capture': 'true' },
       body: JSON.stringify({
         model, stream: false, temperature: 0, max_tokens: 4096,
         response_format: { type: 'json_object' },
@@ -81,6 +88,7 @@ export async function extractWithIlmu(type: DocumentType, pages: DocumentPage[],
       }),
     })
     if (!response.ok) {
+      if (process.env.VERCEL_ENV === 'production') console.warn('ilmu.parse.provider_http', response.status)
       void response.body?.cancel().catch(() => {})
       if (response.status === 401 || response.status === 403) throw new ParseError('authentication_failed', 503)
       if (response.status === 429) throw new ParseError('rate_limited', 429)
@@ -100,6 +108,8 @@ export async function extractWithIlmu(type: DocumentType, pages: DocumentPage[],
     }
   } catch (error) {
     if (signal.aborted) throw new ParseError('timeout', 504)
-    throw error instanceof ParseError ? error : new ParseError('service_unavailable', 503)
+    if (error instanceof ParseError) throw error
+    if (process.env.VERCEL_ENV === 'production') console.warn('ilmu.parse.transport_failed')
+    throw new ParseError('service_unavailable', 503)
   }
 }

@@ -35,6 +35,7 @@ beforeEach(async () => {
   vi.stubEnv('VERCEL_ENV', 'production')
   upstream.mockReset()
   vi.stubGlobal('fetch', upstream)
+  vi.spyOn(console, 'warn').mockImplementation(() => {})
   route = await import('../../api/parse')
 })
 afterEach(() => {
@@ -82,8 +83,10 @@ describe('document API access and input limits', () => {
     vi.stubEnv('ILMU_API_KEY', '')
     expect((await route.POST(request())).status).toBe(503)
     vi.stubEnv('ILMU_API_KEY', mockKey)
+    expect(console.warn).toHaveBeenCalledWith('ilmu.parse.missing_key')
     vi.stubEnv('ILMU_BASE_URL', 'https://untrusted.example/v1')
     expect((await route.POST(request())).status).toBe(503)
+    expect(console.warn).toHaveBeenCalledWith('ilmu.parse.configuration_mismatch')
     expect(upstream).not.toHaveBeenCalled()
   })
 })
@@ -99,6 +102,7 @@ describe('ILMU extraction request and response', () => {
     expect(String(url)).toBe('https://api.ilmu.ai/v1/chat/completions')
     const sent = JSON.parse(String(init?.body))
     expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer ' + mockKey)
+    expect(new Headers(init?.headers).get('X-ILMU-No-Capture')).toBe('true')
     expect(sent).toMatchObject({model:'ilmu-mini-v3.3', response_format:{type:'json_object'},max_tokens:4096})
     expect(sent.messages.map((m:{role:string})=>m.role)).toEqual(['system','user'])
     expect(sent.messages[0].content).not.toContain('write a sales pitch')
@@ -114,6 +118,7 @@ describe('ILMU extraction request and response', () => {
     const expected = status === 401 || status === 403 ? 'authentication_failed' : status === 429 ? 'rate_limited'
       : status === 504 ? 'timeout' : 'service_unavailable'
     expect(await response.json()).toEqual({code:expected})
+    expect(vi.mocked(console.warn).mock.calls).toEqual([['ilmu.parse.provider_http', status]])
     expect(upstream).toHaveBeenCalledTimes(1)
     expect(response.headers.get('access-control-allow-origin')).toBe(origin)
   })
