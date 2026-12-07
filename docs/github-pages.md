@@ -26,10 +26,10 @@ Open `http://localhost:4173/Solar-Checker/` on the default preview port. Check t
 
 For ordinary development, `npm run dev` serves the app at the root of the printed local URL. Vite prefixes production HTML, styles, and JavaScript with `/Solar-Checker/`. Public assets referenced from React should use `import.meta.env.BASE_URL`. [Vite deployment guide](https://vite.dev/guide/static-deploy.html#github-pages)
 
-## Weather service and configuration
+## Backend services and configuration
 
 The Pages frontend calls the separate Vercel solar function at `https://solar-checker-five.vercel.app/api/solar`. Each GET sends four public weather parameters: rounded latitude, longitude, panel tilt and compass azimuth. The service permits the Pages origin `https://baiqiefan.github.io` through CORS. Local Vite development and preview forward this endpoint through the local server. Requests can take 8–35 seconds on a cold cache, and the frontend times out after 65 seconds. Household bills, prices, installer names and documents stay out of that request.
 
-The default endpoint requires no frontend configuration. To use a different service, set the public HTTPS origin in the Actions repository **variable** `VITE_API_ORIGIN` under **Settings → Secrets and variables → Actions → Variables**, then rebuild. Configure the replacement service to allow the Pages origin. Keep private credentials in backend secrets. The frontend needs only the public origin.
+The weather and document services have independent production defaults. The bill and quotation reader calls `https://solar-checker-ilmu-backend.vercel.app/api/parse` after consent. Both defaults work without repository-variable permissions. If a service moves, set its public HTTPS origin in **Settings → Secrets and variables → Actions → Variables** and rebuild from `main`. Use `VITE_API_ORIGIN` for PVGIS and `VITE_DOCUMENT_API_ORIGIN` for document extraction. Each value contains only the origin, without an API path. Keep `ILMU_API_KEY` in the extraction project's server-side Production settings.
 
 The calculation engine and quotation checks run in the browser. Manual quotation review remains available during a weather-service outage. The Phase 6 document reader uses a separate Vercel extraction function and requires server-side ILMU credentials. [Calculator integration and reproducible test](dashboard-engine-integration.md) · [Document reader setup and verification](quote-extraction.md)
